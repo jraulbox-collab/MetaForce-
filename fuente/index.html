@@ -10108,6 +10108,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
   const [verPagados, setVerPagados] = useState(false);
   const [montoAbierto, setMontoAbierto] = useState({});
   const [rescateSeleccion, setRescateSeleccion] = useState(() => (memoriaCobros.retorno ? { ...memoriaCobros.rescateSeleccion } : {}));
+  const [avisosAbiertos, setAvisosAbiertos] = useState(false); // el bloque de avisos del Dashboard siempre inicia cerrado
   if (vista === "cobros") {
     memoriaCobros.rescateAbierto = rescateAbierto;
     memoriaCobros.rescateSeleccion = rescateSeleccion; // solo la herramienta guarda lo marcado (el Dashboard de fondo no debe pisarlo)
@@ -11518,8 +11519,22 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
         const partes = [];
         if (nRec > 0 && nFac > 0) partes.push(plural(nFac, "factura por cobrar", "facturas por cobrar"));
         if (nFac > 0 && rescateDiasRestantes !== null) partes.push(rescateDiasRestantes <= 0 ? "vence hoy" : rescateDiasRestantes === 1 ? "queda 1 día" : `quedan ${rescateDiasRestantes} días`);
+        const nAvisos = (hayMsg ? 1 : 0) + (hayCobros && nFac > 0 ? 1 : 0) + (hayAbono ? 1 : 0) + (hayInfo ? 1 : 0) + (hayMatch ? 1 : 0) + ((hayCiclo || hayCicloHogar) ? 1 : 0) + (hayReglaCiclo ? 1 : 0) + (hayVisita ? 1 : 0) + (hayPorInst ? 1 : 0);
+        const hayUrgente = matchVencido || (hayCobros && nFac > 0 && rescateDiasRestantes !== null && rescateDiasRestantes <= 1);
         return (
           <div className="mb-4 rounded-xl overflow-hidden" style={ { background: "#001E62", color: "#fff" } }>
+            <button
+              type="button"
+              onClick={() => setAvisosAbiertos((v) => !v)}
+              aria-expanded={avisosAbiertos}
+              className="w-full text-left flex items-center gap-3 px-4 py-3"
+              style={ { background: "transparent", color: "#fff", border: 0, borderBottom: avisosAbiertos ? "1px solid rgba(255,255,255,.18)" : 0 } }
+            >
+              <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">🔔</span>
+              <span className="min-w-0 flex-1 text-sm font-bold">{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}{hayUrgente && <span style={ { color: "#FFB020", marginLeft: 8 } }>● urgente</span>}</span>
+              <span className="shrink-0 text-xs" style={ { color: "#B9C4E0" } }>{avisosAbiertos ? "Cerrar ▲" : "Ver ▼"}</span>
+            </button>
+            {avisosAbiertos && (<>
             {matchVencido && lineaMatch(false)}
             {hayMsg && (
               <button
@@ -11617,6 +11632,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
                 onVerCliente={onVerCliente}
               />
             )}
+            </>)}
           </div>
         );
       })()}
