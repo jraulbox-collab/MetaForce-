@@ -16881,8 +16881,8 @@ function ClientesMovilPanel({ clientesMovil, onAgregar, onEditar, onEliminar, me
     if (fichaId && !(clientesMovil || []).some((x) => x.id === fichaId)) setFichaId(null);
   }, [fichaId, clientesMovil]);
   useEffect(() => {
-    if (onFichaAbierta) onFichaAbierta(!!fichaId && !formAbierto);
-  }, [fichaId, formAbierto]);
+    if (onFichaAbierta) onFichaAbierta(!!fichaId && (!formAbierto || (!!editingId && editingId === fichaId)));
+  }, [fichaId, formAbierto, editingId]);
   useEffect(() => () => { if (onFichaAbierta) onFichaAbierta(false); }, []);
   // El mes se elige arriba, en la fila compartida con Hogar (mesActivo). Aquí solo se muestra ese mes.
   const mesVisto = mesActivo || periodoComision(fechaLocalISO(new Date()));
@@ -17056,6 +17056,9 @@ function ClientesMovilPanel({ clientesMovil, onAgregar, onEditar, onEliminar, me
 
 
   const fichaCliente = fichaId ? (clientesMovil || []).find((x) => x.id === fichaId) : null;
+  const fichaDetras = !!fichaCliente && formAbierto && !!editingId && editingId === fichaCliente.id;
+  const v0 = fichaVolver.current;
+  const etiquetaVolverFicha = v0 === "alertas" ? "← Volver a Mensajes" : v0 === "dashboard" ? "← Volver al Dashboard" : v0 === "comision" ? "← Volver a la comisión" : v0 === "detalle" ? "← Volver a la ficha del cliente" : "← Volver a Clientes";
   if (fichaCliente && !formAbierto) {
     const v = fichaVolver.current;
     const etiquetaVolver = v === "alertas" ? "← Volver a Mensajes" : v === "dashboard" ? "← Volver al Dashboard" : v === "comision" ? "← Volver a la comisión" : v === "detalle" ? "← Volver a la ficha del cliente" : "← Volver a Clientes";
@@ -17442,6 +17445,20 @@ function ClientesMovilPanel({ clientesMovil, onAgregar, onEditar, onEliminar, me
           onConfirm={() => { onEliminar(confirmarEliminarMovil); if (editingId === confirmarEliminarMovil) cancelEdit(); setConfirmarEliminarMovil(null); } }
         />
       )}
+      {fichaDetras ? (
+        <FichaClienteMovil
+          c={fichaCliente}
+          volverLabel={etiquetaVolverFicha}
+          onVolver={cerrarFicha}
+          onEditarForm={startEdit}
+          onEditar={onEditar}
+          onEliminar={(id) => setConfirmarEliminarMovil(id)}
+          hogarClientes={hogarCoincidenciasTodos}
+          onAbrirHogar={onVerDetalleHogar}
+          movilesTodos={clientesMovil}
+          onAbrirMovil={(m) => abrirFicha(m, fichaVolver.current)}
+        />
+      ) : (<>
       <CampoBuscar
         value={busquedaMovil}
         onChange={setBusquedaMovil}
@@ -17699,6 +17716,7 @@ function ClientesMovilPanel({ clientesMovil, onAgregar, onEditar, onEliminar, me
           );
         })}
       </div>
+      </>)}
     </div>
   );
 }
