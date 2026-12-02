@@ -4498,7 +4498,7 @@ function App() {
   }
 
   function copySuscriptor(cliente) {
-    navigator.clipboard?.writeText(cliente.numeroSuscriptor || "").catch(() => {});
+    navigator.clipboard?.writeText(String(cliente.numeroSuscriptor || "").replace(/\D/g, "")).catch(() => {});
     setCopiedSubKey(cliente.id);
     setTimeout(() => setCopiedSubKey(null), 1500);
   }
@@ -11212,7 +11212,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
     } catch (e) { return null; }
   };
   // Lo que se copia: Hogar = N° de suscriptor; Móvil = número de la línea (guardado en el teléfono del cliente).
-  const numCopiar = (c, movil) => (movil ? String(c.telefono || "").replace(/\D/g, "") : String(c.numeroSuscriptor || "").trim());
+  const numCopiar = (c, movil) => (movil ? String(c.telefono || "").replace(/\D/g, "") : String(c.numeroSuscriptor || "").replace(/\D/g, ""));
   const filaCobro = (c) => {
     const movil = idsMovilHoy.has(c.id);
     const sel = !!rescateSeleccion[c.id];
@@ -13950,12 +13950,12 @@ function BusquedaGlobalClientes({ items, tipos, onHogar, onMovil, onProspecto, o
   );
 }
 
-// Fila de la lista "Ciclos por confirmar": abre la ficha, copia la cuenta y confirma el ciclo ahí mismo.
+// Fila de la lista "Ciclos por confirmar": abre la ficha, copia el suscriptor (Hogar) o la línea (Móvil), sin guiones, y confirma el ciclo ahí mismo.
 function FilaCicloPendiente({ item, onAbrir, onConfirmar }) {
   const c = item.ref;
   const esH = item.tipo === "h";
   const [copiado, setCopiado] = useState(false);
-  const valor = esH ? String(c.cuentaTigo || (leerBloqueTigo(c.observaciones || "") || {}).cuenta || c.numeroSuscriptor || "") : String(c.telefono || "");
+  const valor = (esH ? String(c.numeroSuscriptor || "") : String(c.telefono || "")).replace(/\D/g, "");
   const opciones = esH ? [1, 6, 15, 21] : [4, 19];
   const sugerido = esH ? (suscriptorNuevo(c) ? parseInt(c.cicloFacturacion, 10) || null : null) : ((movilFechasPrimeraFactura({ ...c, cicloManual: null }) || {}).ciclo || null);
   const pad2 = (n) => String(n).padStart(2, "0");
@@ -13983,7 +13983,7 @@ function FilaCicloPendiente({ item, onAbrir, onConfirmar }) {
           </button>
         ))}
         {valor && (
-          <button type="button" onClick={copiar} aria-label={esH ? "Copiar la cuenta" : "Copiar el número"} className="text-xs font-bold px-3 rounded-full ml-auto" style={ { minHeight: 36, background: "#E3EDFA", color: "#0072CE", border: 0 } }>
+          <button type="button" onClick={copiar} aria-label={esH ? "Copiar el suscriptor" : "Copiar la línea"} className="text-xs font-bold px-3 rounded-full ml-auto" style={ { minHeight: 36, background: "#E3EDFA", color: "#0072CE", border: 0 } }>
             {copiado ? "✓" : "📋"}
           </button>
         )}
@@ -14142,7 +14142,7 @@ function ClientesTab({ movilesEliminados, clientes, clientesCompletos, prospecto
   const columnasAMostrar = ordenColumnas.filter((k) => columnasVisibles[k]);
 
   function copiarCelda(texto, id, campo) {
-    navigator.clipboard?.writeText(texto || "").catch(() => {});
+    navigator.clipboard?.writeText(String(texto || "").replace(/\D/g, "")).catch(() => {});
     setCopiedCell(id + campo);
     setTimeout(() => setCopiedCell(null), 1200);
   }
@@ -16179,7 +16179,7 @@ function ClienteDetalle({
             (cliente.cuentaTigo || leerBloqueTigo(cliente.observaciones).cuenta) && ["Cuenta", (
               <span className="inline-flex items-center gap-1.5">
                 <span>{cliente.cuentaTigo || leerBloqueTigo(cliente.observaciones).cuenta}</span>
-                <button type="button" onClick={async () => { const ok = await copiarTextoPrecierre(String(cliente.cuentaTigo || leerBloqueTigo(cliente.observaciones).cuenta)); if (ok) { setCopiadoCta(true); setTimeout(() => setCopiadoCta(false), 1800); } }} title="Copiar número de cuenta" className="text-xs" style={ { color: copiadoCta ? "#001E62" : "#9CA3AF", minWidth: 28, minHeight: 28 } }>{copiadoCta ? "✓" : "📋"}</button>
+                <button type="button" onClick={async () => { const ok = await copiarTextoPrecierre(String(cliente.cuentaTigo || leerBloqueTigo(cliente.observaciones).cuenta).replace(/\D/g, "")); if (ok) { setCopiadoCta(true); setTimeout(() => setCopiadoCta(false), 1800); } }} title="Copiar número de cuenta" className="text-xs" style={ { color: copiadoCta ? "#001E62" : "#9CA3AF", minWidth: 28, minHeight: 28 } }>{copiadoCta ? "✓" : "📋"}</button>
               </span>
             )],
             !!planLabel(cliente) && ["Plan", planLabel(cliente)],
@@ -19176,7 +19176,7 @@ function FilaFechaDistinta({ fila, cliente, color, onCambiarFecha, movil }) {
       {movil ? (
         <BotonCopiarOrden texto={fila.cedula} label="Copiar cédula" />
       ) : (
-        <BotonCopiarOrden texto={cliente.numeroSuscriptor} label="Copiar suscriptor" vacio="Sin suscriptor" />
+        <BotonCopiarOrden texto={String(cliente.numeroSuscriptor || "").replace(/\D/g, "")} label="Copiar suscriptor" vacio="Sin suscriptor" />
       )}
       {editando ? (
         <>
@@ -19504,7 +19504,7 @@ function VerificarOrdenes({ clientes, convergencias, verif, setVerif, onAgregar,
                   nombre={cliente.nombre}
                   sub={fila.fin ? "Tigo lo instaló el " + fmtFechaDia(fila.fin) : "Tigo no trae fecha de cierre"}
                 >
-                  <BotonCopiarOrden texto={cliente.numeroSuscriptor} label="Copiar suscriptor" vacio="Sin suscriptor" />
+                  <BotonCopiarOrden texto={String(cliente.numeroSuscriptor || "").replace(/\D/g, "")} label="Copiar suscriptor" vacio="Sin suscriptor" />
                   <button
                     onClick={() => confirmarCambioFechaOrden(cliente, fila.fin, false, () => onCambiarFecha(cliente.id, fila.fin))}
                     disabled={!fila.fin}
@@ -19524,7 +19524,7 @@ function VerificarOrdenes({ clientes, convergencias, verif, setVerif, onAgregar,
                   nombre={cliente.nombre}
                   sub={"Tigo: " + fila.estado + " · en tu app " + (cliente.fechaInstalacion ? "instalado el " + fmtFechaDia(cliente.fechaInstalacion) : "pendiente de instalación")}
                 >
-                  <BotonCopiarOrden texto={cliente.numeroSuscriptor} label="Copiar suscriptor" vacio="Sin suscriptor" />
+                  <BotonCopiarOrden texto={String(cliente.numeroSuscriptor || "").replace(/\D/g, "")} label="Copiar suscriptor" vacio="Sin suscriptor" />
                   <button onClick={() => onAbrirCliente(cliente)} className="font-bold px-4" style={estiloBoton}>
                     Abrir cliente
                   </button>
@@ -19539,7 +19539,7 @@ function VerificarOrdenes({ clientes, convergencias, verif, setVerif, onAgregar,
                   nombre={cliente.nombre}
                   sub={"Tigo: " + fila.estado + " · en tu app instalado el " + fmtFechaDia(cliente.fechaInstalacion)}
                 >
-                  <BotonCopiarOrden texto={cliente.numeroSuscriptor} label="Copiar suscriptor" vacio="Sin suscriptor" />
+                  <BotonCopiarOrden texto={String(cliente.numeroSuscriptor || "").replace(/\D/g, "")} label="Copiar suscriptor" vacio="Sin suscriptor" />
                   <button onClick={() => onAbrirCliente(cliente)} className="font-bold px-4" style={estiloBoton}>
                     Abrir cliente
                   </button>
