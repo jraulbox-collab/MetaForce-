@@ -11571,17 +11571,20 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
         if (nRec > 0 && nFac > 0) partes.push(plural(nFac, "factura por cobrar", "facturas por cobrar"));
         if (nFac > 0 && rescateDiasRestantes !== null) partes.push(rescateDiasRestantes <= 0 ? "vence hoy" : rescateDiasRestantes === 1 ? "queda 1 día" : `quedan ${rescateDiasRestantes} días`);
         const nAvisos = (hayMsg ? 1 : 0) + (hayCobros && nFac > 0 ? 1 : 0) + (hayAbono ? 1 : 0) + (hayInfo ? 1 : 0) + (hayMatch ? 1 : 0) + ((hayCiclo || hayCicloHogar) ? 1 : 0) + (hayReglaCiclo ? 1 : 0) + (hayVisita ? 1 : 0) + (hayPorInst ? 1 : 0);
+        const nAbono = hayAbono ? clientes.filter(abonoPendiente).length : 0;
+        const nInfo = hayInfo ? clientes.filter(instalacionPorAvisar).length : 0;
         const resumenAvisos = [
-          hayMsg ? ["💬", nMensajes] : null,
-          (hayCobros && nFac > 0) ? ["💰", nFac] : null,
-          hayAbono ? ["⚠️", clientes.filter(abonoPendiente).length] : null,
-          hayInfo ? ["📩", clientes.filter(instalacionPorAvisar).length] : null,
-          hayMatch ? ["🔗", (convergencias || []).filter((c) => matchInfo(c)).length] : null,
-          (hayCiclo || hayCicloHogar) ? ["🔄", sinCiclo.length + sinCicloHogar.length] : null,
-          hayReglaCiclo ? ["⚠️", 1] : null,
-          hayVisita ? ["🧭", visitasPend.length] : null,
-          hayPorInst ? ["🔧", listaPorInstalar.length] : null,
+          (hayCobros && nFac > 0) ? plural(nFac, "por cobrar", "por cobrar") : null,
+          hayAbono ? plural(nAbono, "abono", "abonos") : null,
+          hayMsg ? plural(nMensajes, "mensaje", "mensajes") : null,
+          (hayCiclo || hayCicloHogar) ? plural(sinCiclo.length + sinCicloHogar.length, "ciclo", "ciclos") : null,
+          hayInfo ? plural(nInfo, "sin info", "sin info") : null,
+          hayMatch ? "match" : null,
+          hayReglaCiclo ? "revisar ciclos" : null,
+          hayVisita ? "visita" : null,
+          hayPorInst ? plural(listaPorInstalar.length, "por instalar", "por instalar") : null,
         ].filter(Boolean);
+        const resumenTxt = resumenAvisos.slice(0, 2).join(" · ") + (resumenAvisos.length > 2 ? " · +" + (resumenAvisos.length - 2) : "");
         const hayUrgente = matchVencido || (hayCobros && nFac > 0 && rescateDiasRestantes !== null && rescateDiasRestantes <= 1);
         return (
           <div className="mb-4 rounded-xl overflow-hidden mf-avisos" style={ { background: "#FFF3DC", color: "#001E62" } }>
@@ -11595,7 +11598,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
               <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">🔔</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-bold">{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}{hayUrgente && <span style={ { marginLeft: 8 } }>● urgente</span>}</span>
-                {!avisosAbiertos && <span className="block text-xs font-semibold" style={ { color: "#001E62", marginTop: 2 } }>{resumenAvisos.map(([ic, n], i) => <span key={i} style={ { marginRight: 10, whiteSpace: "nowrap" } }>{ic} {n}</span>)}</span>}
+                {!avisosAbiertos && <span className="block text-xs font-semibold truncate" style={ { color: "#001E62", marginTop: 2 } }>{resumenTxt}</span>}
               </span>
               <span className="shrink-0 text-xs font-bold" style={ { color: "#001E62" } }>{avisosAbiertos ? "Cerrar ▲" : "Ver ▼"}</span>
             </button>
