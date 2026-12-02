@@ -1817,7 +1817,7 @@ function telefonoWhatsapp(telefono) {
   return `507${digits}`;
 }
 function whatsappLink(cliente, milestone) {
-  return `https://wa.me/${telefonoWhatsapp(cliente.telefono)}?text=${encodeURIComponent(milestone.texto)}`;
+  return `https://wa.me/${telefonoWhatsapp(cliente.whatsapp || cliente.telefono)}?text=${encodeURIComponent(milestone.texto)}`;
 }
 
 // Meses del selector: solo los últimos 4 (más el que estás viendo si es más viejo). La opción
@@ -5510,7 +5510,7 @@ function App() {
               <div className="text-base font-bold">¿Le enviaste la info de instalación?</div>
               <div className="flex items-center justify-between gap-2 mt-1">
                 <div className="text-sm min-w-0 truncate" style={ { color: "#5A6680" } }>{cp.nombre}</div>
-                <button type="button" onClick={() => { try { navigator.clipboard?.writeText(textoInstalacion(cp)).catch(() => {}); } catch (e) {} window.location.href = `https://wa.me/${telefonoWhatsapp(cp.telefono)}`; }} className="shrink-0 text-xs font-bold rounded-lg px-3" style={ { minHeight: 34, background: "#E3EDFA", color: "#001E62" } }>💬 Ver chat · copia el mensaje</button>
+                <button type="button" onClick={() => { try { navigator.clipboard?.writeText(textoInstalacion(cp)).catch(() => {}); } catch (e) {} window.location.href = `https://wa.me/${telefonoWhatsapp(cp.whatsapp || cp.telefono)}`; }} className="shrink-0 text-xs font-bold rounded-lg px-3" style={ { minHeight: 34, background: "#E3EDFA", color: "#001E62" } }>💬 Ver chat · copia el mensaje</button>
               </div>
               <div className="flex gap-2 mt-4">
                 <button type="button" onClick={() => responderPreguntaInst(true)} className="flex-1 font-bold rounded-xl text-white" style={ { minHeight: 52, background: "#001E62" } }>✓ Sí, la envié</button>
@@ -6772,7 +6772,7 @@ function RevisionDiariaModal({ pendientes, total, permiteParcial, onMarcarPagada
 
             {actual.cliente.telefono && (
               <a
-                href={`https://wa.me/${telefonoWhatsapp(actual.cliente.telefono)}`}
+                href={`https://wa.me/${telefonoWhatsapp(actual.cliente.whatsapp || actual.cliente.telefono)}`}
                 className="w-full py-2.5 rounded-md border font-medium mb-4 inline-flex items-center justify-center gap-2"
                 style={ { borderColor: "#001E62", color: "#001E62" } }
               >
@@ -11215,7 +11215,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
         </div>
         <button type="button" aria-label="Marcar como pagada" title="Ya pagó" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setConfirmFila({ c, estado: "pagada" }); }} className="shrink-0 flex items-center justify-center rounded-full font-extrabold" style={ { width: 38, height: 38, border: "2px solid #001E62", color: "#001E62", background: "#fff", fontSize: 18 } }>✓</button>
         {c.telefono && (
-          <a href={`https://wa.me/${telefonoWhatsapp(c.telefono)}`} target="_blank" rel="noopener noreferrer" aria-label="Abrir chat de WhatsApp" onClick={(e) => { e.stopPropagation(); }} className="shrink-0 flex items-center justify-center rounded-full" style={ { width: 38, height: 38, border: "2px solid #001E62", fontSize: 18 } }>💬</a>
+          <a href={`https://wa.me/${telefonoWhatsapp(c.whatsapp || c.telefono)}`} target="_blank" rel="noopener noreferrer" aria-label="Abrir chat de WhatsApp" onClick={(e) => { e.stopPropagation(); }} className="shrink-0 flex items-center justify-center rounded-full" style={ { width: 38, height: 38, border: "2px solid #001E62", fontSize: 18 } }>💬</a>
         )}
       </label>
     );
@@ -15240,8 +15240,8 @@ function ClientesTab({ movilesEliminados, clientes, clientesCompletos, prospecto
                       </button>
                       {(c.fechaInstalacion || c.instalacionEnviadaEn) && !c.cancelado && !c.penalizado && c.telefono && (
                         <a
-                          href={`https://wa.me/${telefonoWhatsapp(c.telefono)}`}
-                          onClick={(e) => { e.preventDefault(); const destino = `https://wa.me/${telefonoWhatsapp(c.telefono)}`; window.location.href = destino; } }
+                          href={`https://wa.me/${telefonoWhatsapp(c.whatsapp || c.telefono)}`}
+                          onClick={(e) => { e.preventDefault(); const destino = `https://wa.me/${telefonoWhatsapp(c.whatsapp || c.telefono)}`; window.location.href = destino; } }
                           aria-label={"Abrir chat de WhatsApp con " + tituloEs(c.nombre || "")}
                           className="mf-wa-chat rounded-lg border flex items-center justify-center shrink-0"
                           style={ { width: 36, alignSelf: "stretch", borderColor: "#DFE5EF", color: "#5A6680", background: "#fff" } }
@@ -16205,7 +16205,7 @@ function ClienteDetalle({
               <span style={ { color: "#5A6680" } }>WhatsApp</span>
               <span className="font-medium flex items-center gap-1.5" style={ { color: "#111827" } }>
                 {cliente.telefono}
-                <a href={`https://wa.me/${telefonoWhatsapp(cliente.telefono)}`} onClick={(e) => { e.preventDefault(); onRegistrarContacto && onRegistrarContacto(cliente, "whatsapp", "", (mostrarInst ? "instalacion" : (cliente.fechaInstalacion && cliente.f1_estado !== "pagada" ? "cobro" : "seguimiento"))); window.location.href = `https://wa.me/${telefonoWhatsapp(cliente.telefono)}`; }} aria-label="Escribirle por WhatsApp" className="inline-flex items-center justify-center rounded-md text-sm" style={ { minWidth: 34, minHeight: 30, background: "#E3EDFA", textDecoration: "none" } }>💬</a>
+                <a href={`https://wa.me/${telefonoWhatsapp(cliente.whatsapp || cliente.telefono)}`} onClick={(e) => { e.preventDefault(); onRegistrarContacto && onRegistrarContacto(cliente, "whatsapp", "", (mostrarInst ? "instalacion" : (cliente.fechaInstalacion && cliente.f1_estado !== "pagada" ? "cobro" : "seguimiento"))); window.location.href = `https://wa.me/${telefonoWhatsapp(cliente.whatsapp || cliente.telefono)}`; }} aria-label="Escribirle por WhatsApp" className="inline-flex items-center justify-center rounded-md text-sm" style={ { minWidth: 34, minHeight: 30, background: "#E3EDFA", textDecoration: "none" } }>💬</a>
                 <a href={`tel:+507${String(cliente.telefono).replace(/\D/g, "").slice(-8)}`} onClick={() => onRegistrarContacto && onRegistrarContacto(cliente, "llamada", "", (mostrarInst ? "instalacion" : (cliente.fechaInstalacion && cliente.f1_estado !== "pagada" ? "cobro" : "seguimiento")))} aria-label="Llamar" className="inline-flex items-center justify-center rounded-md text-sm" style={ { minWidth: 34, minHeight: 30, background: "#E3EDFA", textDecoration: "none" } }>📞</a>
               </span>
             </div>
@@ -16568,7 +16568,7 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
   const dueñoHogar = hogarDeMovil(c, hogarClientes);
   const sugHogar = !dueñoHogar ? sugerirHogarDeMovil(c, hogarClientes) : null;
   const pad =(n) => String(n).padStart(2, "0");
-  const numWa = String(c.telefono || "").replace(/\D/g, "") ? telefonoWhatsapp(c.telefono) : "";
+  const numWa = String(c.whatsapp || c.telefono || "").replace(/\D/g, "") ? telefonoWhatsapp(c.whatsapp || c.telefono) : "";
   const irWa = (url) => (e) => { e.preventDefault(); window.location.href = url; };
   const AMBAR = ["#FFF3DC", "#B45309", "#B45309"], VERDE = ["#E3F5EA", "#0F5A2B", "#166534"], AZUL = ["#E3EDFA", "#0072CE", "#0072CE"], GRIS = ["#F1F4F9", "#4A5878", "#DFE5EF"];
   const chip = (t, col) => <span className="inline-block text-xs font-medium rounded-full px-2.5 py-0.5" style={ { background: col[0], color: col[1], border: "1px solid " + col[2] } }>{t}</span>;
