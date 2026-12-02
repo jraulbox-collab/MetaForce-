@@ -114,7 +114,7 @@
   .mf-side-it.on { background: rgba(255,255,255,0.14); color: #fff; font-weight: 700; }
   .mf-side-it:hover { background: rgba(255,255,255,0.08); }
   .mf-side-it.on:hover { background: rgba(255,255,255,0.14); }
-  .mf-avisos { background: #FFF3DC !important; color: #001E62 !important; border: 1px solid #F0D9A8; }
+  .mf-avisos { background: #FFF3DC !important; color: #001E62 !important; border: 1px solid #E0B800; }
   .mf-avisos [style*="color: rgb(255, 255, 255)"], .mf-avisos [style*="color:#fff"] { color: #001E62 !important; }
   .mf-avisos [style*="rgb(185, 196, 224)"] { color: #7A4A12 !important; }
   .mf-avisos [style*="rgba(255, 255, 255, 0.18)"], .mf-avisos [style*="border-top"] { border-color: rgba(180,83,9,0.22) !important; }
@@ -11571,6 +11571,17 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
         if (nRec > 0 && nFac > 0) partes.push(plural(nFac, "factura por cobrar", "facturas por cobrar"));
         if (nFac > 0 && rescateDiasRestantes !== null) partes.push(rescateDiasRestantes <= 0 ? "vence hoy" : rescateDiasRestantes === 1 ? "queda 1 día" : `quedan ${rescateDiasRestantes} días`);
         const nAvisos = (hayMsg ? 1 : 0) + (hayCobros && nFac > 0 ? 1 : 0) + (hayAbono ? 1 : 0) + (hayInfo ? 1 : 0) + (hayMatch ? 1 : 0) + ((hayCiclo || hayCicloHogar) ? 1 : 0) + (hayReglaCiclo ? 1 : 0) + (hayVisita ? 1 : 0) + (hayPorInst ? 1 : 0);
+        const resumenAvisos = [
+          hayMsg ? ["💬", nMensajes] : null,
+          (hayCobros && nFac > 0) ? ["💰", nFac] : null,
+          hayAbono ? ["⚠️", clientes.filter(abonoPendiente).length] : null,
+          hayInfo ? ["📩", clientes.filter(instalacionPorAvisar).length] : null,
+          hayMatch ? ["🔗", (convergencias || []).filter((c) => matchInfo(c)).length] : null,
+          (hayCiclo || hayCicloHogar) ? ["🔄", sinCiclo.length + sinCicloHogar.length] : null,
+          hayReglaCiclo ? ["⚠️", 1] : null,
+          hayVisita ? ["🧭", visitasPend.length] : null,
+          hayPorInst ? ["🔧", listaPorInstalar.length] : null,
+        ].filter(Boolean);
         const hayUrgente = matchVencido || (hayCobros && nFac > 0 && rescateDiasRestantes !== null && rescateDiasRestantes <= 1);
         return (
           <div className="mb-4 rounded-xl overflow-hidden mf-avisos" style={ { background: "#FFF3DC", color: "#001E62" } }>
@@ -11579,11 +11590,14 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
               onClick={() => setAvisosAbiertos((v) => !v)}
               aria-expanded={avisosAbiertos}
               className="w-full text-left flex items-center gap-3 px-4 py-3"
-              style={ { background: "transparent", color: "#001E62", border: 0, borderBottom: avisosAbiertos ? "1px solid rgba(180,83,9,.22)" : 0 } }
+              style={ { background: "#FFD100", color: "#001E62", border: 0, borderBottom: avisosAbiertos ? "1px solid #E0B800" : 0 } }
             >
               <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">🔔</span>
-              <span className="min-w-0 flex-1 text-sm font-bold">{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}{hayUrgente && <span style={ { color: "#B45309", marginLeft: 8 } }>● urgente</span>}</span>
-              <span className="shrink-0 text-xs font-semibold" style={ { color: "#B45309" } }>{avisosAbiertos ? "Cerrar ▲" : "Ver ▼"}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold">{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}{hayUrgente && <span style={ { marginLeft: 8 } }>● urgente</span>}</span>
+                {!avisosAbiertos && <span className="block text-xs font-semibold" style={ { color: "#001E62", marginTop: 2 } }>{resumenAvisos.map(([ic, n], i) => <span key={i} style={ { marginRight: 10, whiteSpace: "nowrap" } }>{ic} {n}</span>)}</span>}
+              </span>
+              <span className="shrink-0 text-xs font-bold" style={ { color: "#001E62" } }>{avisosAbiertos ? "Cerrar ▲" : "Ver ▼"}</span>
             </button>
             {avisosAbiertos && (<>
             {matchVencido && lineaMatch(false)}
