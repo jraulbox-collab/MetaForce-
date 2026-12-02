@@ -114,6 +114,10 @@
   .mf-side-it.on { background: rgba(255,255,255,0.14); color: #fff; font-weight: 700; }
   .mf-side-it:hover { background: rgba(255,255,255,0.08); }
   .mf-side-it.on:hover { background: rgba(255,255,255,0.14); }
+  .mf-avisos { background: #FFF3DC !important; color: #001E62 !important; border: 1px solid #F0D9A8; }
+  .mf-avisos [style*="color: rgb(255, 255, 255)"], .mf-avisos [style*="color:#fff"] { color: #001E62 !important; }
+  .mf-avisos [style*="rgb(185, 196, 224)"] { color: #7A4A12 !important; }
+  .mf-avisos [style*="rgba(255, 255, 255, 0.18)"], .mf-avisos [style*="border-top"] { border-color: rgba(180,83,9,0.22) !important; }
 </style>
 </head>
 <body>
@@ -5179,6 +5183,36 @@ function App() {
               CONTROL DE CLIENTES &amp; EARLY CHURN - TEAM AZUERO
             </p>
           </div>
+          {tab === "dashboard" && (
+            <div className="px-3 pb-4">
+              <div className="flex items-center gap-1 rounded-lg px-1" style={ { background: "rgba(255,255,255,0.10)" } }>
+                <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, -1))} aria-label="Período anterior" className="shrink-0" style={ { width: 30, height: 36, color: "#fff", background: "transparent", border: 0, fontSize: 20 } }>‹</button>
+                <div className="relative flex-1 min-w-0 text-center flex items-center justify-center" style={ { height: 36 } }>
+                  <span className="text-white text-sm font-bold truncate block" style={ { pointerEvents: "none" } }>📅 {mesLabel(periodoDash).replace(new RegExp("\\s*" + new Date().getFullYear() + "$"), "")} ▾</span>
+                  <select
+                    value={periodoDash}
+                    onChange={(e) => {
+                      if (e.target.value === "__ant") { setMesesTodosApp(true); return; }
+                      setPeriodoDash(e.target.value);
+                      setMesesTodosApp(false);
+                    } }
+                    aria-label="Período de ventas"
+                    className="absolute inset-0 w-full h-full"
+                    style={ { opacity: 0, fontSize: 16, cursor: "pointer" } }
+                  >
+                    {mesesDelSelector(periodoActualApp, periodoDash, mesesTodosApp).map((key) => (
+                      <option key={key} value={key}>{mesLabel(key)}{key === periodoActualApp ? " (actual)" : ""}</option>
+                    ))}
+                    {!mesesTodosApp && <option value="__ant">Anteriores…</option>}
+                  </select>
+                </div>
+                <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, 1))} disabled={periodoDash === periodoActualApp} aria-label="Período siguiente" className="shrink-0" style={ { width: 30, height: 36, color: "#fff", background: "transparent", border: 0, fontSize: 20, opacity: periodoDash === periodoActualApp ? 0.3 : 1 } }>›</button>
+              </div>
+              {periodoDash !== periodoActualApp && (
+                <button type="button" onClick={() => setPeriodoDash(periodoActualApp)} className="w-full text-xs font-bold mt-1.5" style={ { color: "#FFD27A", background: "transparent", border: 0, minHeight: 28 } }>↩ Volver al mes actual</button>
+              )}
+            </div>
+          )}
           <nav className="flex flex-col gap-1 px-3 pt-3 md:pt-0">
             {navItems.map((item) => (
               <button
@@ -11539,17 +11573,17 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
         const nAvisos = (hayMsg ? 1 : 0) + (hayCobros && nFac > 0 ? 1 : 0) + (hayAbono ? 1 : 0) + (hayInfo ? 1 : 0) + (hayMatch ? 1 : 0) + ((hayCiclo || hayCicloHogar) ? 1 : 0) + (hayReglaCiclo ? 1 : 0) + (hayVisita ? 1 : 0) + (hayPorInst ? 1 : 0);
         const hayUrgente = matchVencido || (hayCobros && nFac > 0 && rescateDiasRestantes !== null && rescateDiasRestantes <= 1);
         return (
-          <div className="mb-4 rounded-xl overflow-hidden" style={ { background: "#001E62", color: "#fff" } }>
+          <div className="mb-4 rounded-xl overflow-hidden mf-avisos" style={ { background: "#FFF3DC", color: "#001E62" } }>
             <button
               type="button"
               onClick={() => setAvisosAbiertos((v) => !v)}
               aria-expanded={avisosAbiertos}
               className="w-full text-left flex items-center gap-3 px-4 py-3"
-              style={ { background: "transparent", color: "#fff", border: 0, borderBottom: avisosAbiertos ? "1px solid rgba(255,255,255,.18)" : 0 } }
+              style={ { background: "transparent", color: "#001E62", border: 0, borderBottom: avisosAbiertos ? "1px solid rgba(180,83,9,.22)" : 0 } }
             >
               <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">🔔</span>
-              <span className="min-w-0 flex-1 text-sm font-bold">{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}{hayUrgente && <span style={ { color: "#FFB020", marginLeft: 8 } }>● urgente</span>}</span>
-              <span className="shrink-0 text-xs" style={ { color: "#B9C4E0" } }>{avisosAbiertos ? "Cerrar ▲" : "Ver ▼"}</span>
+              <span className="min-w-0 flex-1 text-sm font-bold">{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}{hayUrgente && <span style={ { color: "#B45309", marginLeft: 8 } }>● urgente</span>}</span>
+              <span className="shrink-0 text-xs font-semibold" style={ { color: "#B45309" } }>{avisosAbiertos ? "Cerrar ▲" : "Ver ▼"}</span>
             </button>
             {avisosAbiertos && (<>
             {matchVencido && lineaMatch(false)}
@@ -11860,7 +11894,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
       })())}
 
 
-      <div className={(periodoDashProp ? "hidden md:flex " : "flex ") + "items-center gap-1.5 mb-6 flex-wrap"} style={ { order: -1 } }>
+      <div className={(periodoDashProp ? "hidden " : "flex ") + "items-center gap-1.5 mb-6 flex-wrap"} style={ { order: -1 } }>
         <button
           onClick={() => setPeriodoVisto((p) => sumarMesClave(p, -1))}
           className="text-sm px-2 py-1.5 rounded-md border"
