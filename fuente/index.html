@@ -3442,6 +3442,7 @@ function App() {
   const [mostrarConfig, setMostrarConfig] = useState(false);
   const [saltarAMes, setSaltarAMes] = useState(null);
   const [mostrarSelectorNuevo, setMostrarSelectorNuevo] = useState(false);
+  const [mostrarBuscador, setMostrarBuscador] = useState(false);
   const [prospectoDe, setProspectoDe] = useState(null);
   const importInputRef = useRef(null);
   const sonidoReproducidoRef = useRef(false);
@@ -4915,6 +4916,22 @@ function App() {
     const it = c.prev;
     window.location.href = it.link;
   }
+  // Lupa del Dashboard: abre la ficha del cliente elegido (Hogar o Móvil) sin pasar por la pestaña Clientes.
+  function abrirDesdeBuscador(it) {
+    setMostrarBuscador(false);
+    if (!it) return;
+    if (it.movil) {
+      const m = (convergencias || []).find((x) => x.id === it.id);
+      if (!m) return;
+      setSaltarAMes({ periodo: periodoComision(fechaActivacionMovil(m) || fechaLocalISO(new Date())), subVista: "movil", abrirForm: true, prefill: { editarId: m.id, ficha: true }, token: Date.now() });
+      navegarA("clientes");
+    } else {
+      memoriaDashboard.retorno = true;
+      setOrigenDetalle("dashboard");
+      setClienteDetalleId(it.id);
+      navegarA("detalle");
+    }
+  }
   // Toca el nombre en la barra de envío: abre la ficha del cliente y la barra se queda visible.
   function abrirFichaCadena(it) {
     if (!it) return;
@@ -5148,15 +5165,16 @@ function App() {
         )}
         {tab === "dashboard" && (
           <div className="flex items-center shrink-0" style={ { gap: 2 } }>
-            <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, -1))} aria-label="Período anterior" className="flex items-center justify-center rounded-full" style={ { width: 32, height: 40, color: "#fff", background: "transparent", border: 0, fontSize: 24 } }>‹</button>
-            <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, 1))} disabled={periodoDash === periodoActualApp} aria-label="Período siguiente" className="flex items-center justify-center rounded-full" style={ { width: 32, height: 40, color: "#fff", background: "transparent", border: 0, fontSize: 24, opacity: periodoDash === periodoActualApp ? 0.3 : 1 } }>›</button>
+            <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, -1))} aria-label="Período anterior" className="flex items-center justify-center rounded-full" style={ { width: 26, height: 40, color: "#fff", background: "transparent", border: 0, fontSize: 24 } }>‹</button>
+            <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, 1))} disabled={periodoDash === periodoActualApp} aria-label="Período siguiente" className="flex items-center justify-center rounded-full" style={ { width: 26, height: 40, color: "#fff", background: "transparent", border: 0, fontSize: 24, opacity: periodoDash === periodoActualApp ? 0.3 : 1 } }>›</button>
+            <button type="button" onClick={() => setMostrarBuscador(true)} aria-label="Buscar cliente" title="Buscar cliente" className="flex items-center justify-center rounded-full" style={ { width: 36, height: 40, color: "#fff", background: "transparent", border: 0, opacity: 0.9 } }><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg></button>
             <button
               type="button"
               onClick={() => setModoOrdenDash((v) => !v)}
               aria-label="Ordenar tarjetas"
               title="Ordenar tarjetas"
               className="flex items-center justify-center rounded-full"
-              style={ { width: 40, height: 40, color: "#fff", background: modoOrdenDash ? "rgba(255,255,255,.22)" : "transparent", border: 0, opacity: modoOrdenDash ? 1 : 0.8 } }
+              style={ { width: 36, height: 40, color: "#fff", background: modoOrdenDash ? "rgba(255,255,255,.22)" : "transparent", border: 0, opacity: modoOrdenDash ? 1 : 0.8 } }
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 4v16M8 4L4 8M8 4l4 4M16 20V4M16 20l-4-4M16 20l4-4" /></svg>
             </button>
@@ -5200,10 +5218,11 @@ function App() {
           </div>
           {tab === "dashboard" && (
             <div className="px-3 pb-4">
-              <div className="flex items-center gap-1 rounded-lg px-1" style={ { background: "rgba(255,255,255,0.10)" } }>
-                <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, -1))} aria-label="Período anterior" className="shrink-0" style={ { width: 30, height: 36, color: "#fff", background: "transparent", border: 0, fontSize: 20 } }>‹</button>
+              <div className="flex items-center gap-1.5">
+              <div className="flex-1 min-w-0 flex items-center gap-0 rounded-lg px-0.5" style={ { background: "rgba(255,255,255,0.10)" } }>
+                <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, -1))} aria-label="Período anterior" className="shrink-0" style={ { width: 24, height: 36, color: "#fff", background: "transparent", border: 0, fontSize: 20 } }>‹</button>
                 <div className="relative flex-1 min-w-0 text-center flex items-center justify-center" style={ { height: 36 } }>
-                  <span className="text-white text-sm font-bold truncate block" style={ { pointerEvents: "none" } }>📅 {mesLabel(periodoDash).replace(new RegExp("\\s*" + new Date().getFullYear() + "$"), "")} ▾</span>
+                  <span className="text-white text-sm font-bold truncate block" style={ { pointerEvents: "none" } }>{mesLabel(periodoDash).replace(new RegExp("\\s*" + new Date().getFullYear() + "$"), "")} ▾</span>
                   <select
                     value={periodoDash}
                     onChange={(e) => {
@@ -5221,9 +5240,10 @@ function App() {
                     {!mesesTodosApp && <option value="__ant">Anteriores…</option>}
                   </select>
                 </div>
-                <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, 1))} disabled={periodoDash === periodoActualApp} aria-label="Período siguiente" className="shrink-0" style={ { width: 30, height: 36, color: "#fff", background: "transparent", border: 0, fontSize: 20, opacity: periodoDash === periodoActualApp ? 0.3 : 1 } }>›</button>
+                <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, 1))} disabled={periodoDash === periodoActualApp} aria-label="Período siguiente" className="shrink-0" style={ { width: 24, height: 36, color: "#fff", background: "transparent", border: 0, fontSize: 20, opacity: periodoDash === periodoActualApp ? 0.3 : 1 } }>›</button>
               </div>
-              <button type="button" onClick={() => setModoOrdenDash((v) => !v)} aria-pressed={modoOrdenDash} aria-label="Ordenar tarjetas" className="w-full flex items-center justify-center gap-1 text-xs font-semibold mt-1" style={ { height: 28, border: 0, borderRadius: 8, color: modoOrdenDash ? "#001E62" : "#A9B8D6", background: modoOrdenDash ? "#fff" : "transparent" } }>{modoOrdenDash ? "\u2713 Listo" : "\u2195 Ordenar"}</button>
+              <button type="button" onClick={() => setMostrarBuscador(true)} aria-label="Buscar cliente" title="Buscar cliente" className="shrink-0 flex items-center justify-center rounded-lg" style={ { width: 38, height: 38, color: "#fff", background: "rgba(255,255,255,0.10)", border: 0 } }><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg></button>
+              </div>
               {periodoDash !== periodoActualApp && (
                 <button type="button" onClick={() => setPeriodoDash(periodoActualApp)} className="w-full text-xs font-bold mt-1.5" style={ { color: "#FFD27A", background: "transparent", border: 0, minHeight: 28 } }>↩ Volver al mes actual</button>
               )}
@@ -5270,13 +5290,18 @@ function App() {
               ? "⚠️ Error al guardar — revisa tu conexión"
               : "☁️ Guardado"}
           </div>
+          <div className="flex items-center gap-1.5">
           <button
             onClick={() => setMostrarConfig(true)}
-            className="text-xs font-medium text-left px-2 py-1.5 rounded-md flex items-center gap-2"
+            className="flex-1 min-w-0 text-xs font-medium text-left px-2 py-1.5 rounded-md flex items-center gap-2"
             style={ { color: "#8593B8", border: "1px solid #3A4258" } }
           >
             <IconoBarra name="gear" size={16} /> Configuración
           </button>
+          {tab === "dashboard" && (
+            <button type="button" onClick={() => setModoOrdenDash((v) => !v)} aria-pressed={modoOrdenDash} aria-label="Ordenar tarjetas" title="Ordenar tarjetas" className="shrink-0 flex items-center justify-center rounded-md" style={ { width: 34, height: 34, color: modoOrdenDash ? "#001E62" : "#8593B8", background: modoOrdenDash ? "#fff" : "transparent", border: modoOrdenDash ? "1px solid #fff" : "1px solid #3A4258" } }><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 4v16M8 4L4 8M8 4l4 4M16 20V4M16 20l-4-4M16 20l4-4" /></svg></button>
+          )}
+          </div>
           <div className="text-[10px] text-center pt-1" style={ { color: "#3A4258" } }>JRS~</div>
         </div>
       </aside>
@@ -5985,6 +6010,9 @@ function App() {
             setConfirmarFactura(null);
           } }
         />
+      )}
+      {mostrarBuscador && (
+        <BuscadorClientesModal clientes={clientesActivos} convergencias={convergencias} onElegir={abrirDesdeBuscador} onClose={() => setMostrarBuscador(false)} />
       )}
       {mostrarSelectorNuevo && (
         <SelectorNuevoModal
@@ -20328,6 +20356,52 @@ function ElegirBarrioProspecto({ ajustes, recientes, onElegir, permitirSin }) {
       <div className="flex flex-col gap-2 mt-2">{resultados.map((f) => (
         <button key={f.id} type="button" onClick={() => onElegir({ barrioId: f.id, barrio: f.barrio, provincia: f.provincia, distrito: f.distrito, corregimiento: f.corregimiento })} className="text-left rounded-lg px-3 py-2 font-bold text-sm" style={ btn }><span style={ { overflowWrap: "anywhere" } }>{f.barrio}</span><span className="block text-xs font-normal" style={ { color: "#5A6680" } }>{limpiarZona(f.corregimiento)} · {limpiarZona(f.distrito)}</span></button>
       ))}</div>
+    </div>
+  );
+}
+
+function BuscadorClientesModal({ clientes, convergencias, onElegir, onClose }) {
+  const [q, setQ] = useState("");
+  const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const resultados = useMemo(() => {
+    const texto = norm(q).trim();
+    const digs = q.replace(/\D/g, "");
+    if (texto.length < 2 && digs.length < 3) return [];
+    const palabras = texto.split(/\s+/).filter(Boolean);
+    const coincide = (c) => {
+      const nom = norm(c.nombre);
+      if (palabras.length && palabras.every((w) => nom.includes(w))) return true;
+      if (digs.length >= 3) return [c.telefono, c.whatsapp, c.numeroSuscriptor].some((v) => String(v || "").replace(/\D/g, "").includes(digs));
+      return false;
+    };
+    const hogar = (clientes || []).filter(coincide).map((c) => ({ id: c.id, movil: false, nombre: c.nombre, sub: [c.plan, c.telefono].filter(Boolean).join(" · ") }));
+    const movil = (convergencias || []).filter(coincide).map((c) => ({ id: c.id, movil: true, nombre: c.nombre, sub: [c.telefono].filter(Boolean).join(" · ") }));
+    return [...hogar, ...movil].sort((a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es")).slice(0, 30);
+  }, [q, clientes, convergencias]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center p-4" style={ { background: "rgba(0,0,0,0.45)", paddingTop: "max(16px, env(safe-area-inset-top))" } } role="dialog" aria-modal="true" aria-label="Buscar cliente" onClick={onClose}>
+      <div className="bg-white w-full max-w-md rounded-2xl p-3" style={ { color: "#001E62", marginTop: 40, maxHeight: "80vh", display: "flex", flexDirection: "column" } } onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2">
+          <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, teléfono o suscriptor" aria-label="Buscar cliente" className="flex-1 min-w-0 rounded-xl px-3" style={ { height: 46, border: "1.5px solid #AFC0DC", fontSize: 16, color: "#001E62" } } />
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="shrink-0 rounded-xl font-bold" style={ { width: 46, height: 46, border: "1.5px solid #DFE5EF", background: "#fff", color: "#5A6680" } }>✕</button>
+        </div>
+        <div className="mt-2 overflow-y-auto" style={ { minHeight: 0 } }>
+          {resultados.length === 0 ? (
+            <div className="text-sm px-1 py-3" style={ { color: "#5A6680" } }>{q.trim() ? "Sin resultados" : "Escribe al menos 2 letras o 3 números"}</div>
+          ) : (
+            resultados.map((r) => (
+              <button key={(r.movil ? "m" : "h") + r.id} type="button" onClick={() => onElegir(r)} className="w-full text-left flex items-center gap-3 px-2 py-2.5 rounded-xl" style={ { background: "transparent", border: 0, borderBottom: "1px solid #EEF1F7", minHeight: 52 } }>
+                <span className="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded" style={ { background: r.movil ? "#0F7B5F" : "#001E62", color: "#fff" } }>{r.movil ? "Móvil" : "Hogar"}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold truncate">{tituloEs(r.nombre || "")}</span>
+                  {r.sub && <span className="block text-xs truncate" style={ { color: "#5A6680" } }>{r.sub}</span>}
+                </span>
+                <span aria-hidden="true" style={ { color: "#5A6680" } }>›</span>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
     </div>
   );
 }
