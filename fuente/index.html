@@ -10324,6 +10324,29 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
   // Arrastrar y soltar (solo PC): idArr se coloca antes/después de idObj, o al final de una columna.
   const [arrastrando, setArrastrando] = useState(null);
   const [soltarSobre, setSoltarSobre] = useState(null); // { id, despues } o { col }
+  const [arrastrePlegado, setArrastrePlegado] = useState(false); // la tarjeta que llevas se encoge a su título (con un instante de retraso para no cancelar el arrastre)
+  useEffect(() => {
+    if (!arrastrando) { setArrastrePlegado(false); return undefined; }
+    const t = setTimeout(() => setArrastrePlegado(true), 80);
+    // Auto-scroll: cerca del borde de arriba o de abajo la página se desplaza sola.
+    let y = null;
+    let raf = 0;
+    const mover = (e) => { y = e.clientY; };
+    const paso = () => {
+      if (y !== null) {
+        const h = window.innerHeight;
+        const zona = 120;
+        let v = 0;
+        if (y < zona) v = -Math.ceil(((zona - y) / zona) * 26);
+        else if (y > h - zona) v = Math.ceil(((y - (h - zona)) / zona) * 26);
+        if (v) window.scrollBy(0, v);
+      }
+      raf = requestAnimationFrame(paso);
+    };
+    window.addEventListener("dragover", mover);
+    raf = requestAnimationFrame(paso);
+    return () => { clearTimeout(t); cancelAnimationFrame(raf); window.removeEventListener("dragover", mover); };
+  }, [arrastrando]);
   function soltarBloque(idArr, destino) {
     if (!idArr) return;
     const base = ordenActual.filter((x) => x !== idArr);
@@ -10421,7 +10444,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
             )}
           </div>
         )}
-        <div style={ modoOrden ? { outline: "2px solid #AFC0DC", outlineOffset: 3, borderRadius: 16, marginBottom: 14 } : undefined }>{contenido}</div>
+        <div style={ modoOrden ? { outline: "2px solid #AFC0DC", outlineOffset: 3, borderRadius: 16, marginBottom: 14, ...(arrastrePlegado && arrastrando === id ? { display: "none" } : {}) } : undefined }>{contenido}</div>
         </div>
       </div>
     );
