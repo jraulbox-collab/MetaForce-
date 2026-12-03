@@ -102,7 +102,7 @@
   .mf-tab.on .mf-tab-ico { background: rgba(255,255,255,0.18); padding: 0 14px; }
   .mf-tab:active .mf-tab-ico { background: rgba(255,255,255,0.1); }
   .mf-tab-lbl { font-size: 13px; }
-  .mf-badge { position: absolute; top: -5px; right: 5px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #B45309; color: #fff; border: 2px solid #FFF3DC; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .mf-badge { position: absolute; top: -5px; right: 5px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #FFD100; color: #001E62; border: 2px solid #FFF3DC; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
   .mf-fab { transition: bottom .25s, opacity .2s, transform .12s; }
   @media (orientation: landscape) { .mf-nav, .mf-fab, .mf-aviso { transition: none; } }
   .mf-fab:active { transform: scale(0.94); }
@@ -126,6 +126,14 @@
   .mf-av-punto { display: inline-block; animation: mf-av-pulso 1.6s ease-in-out infinite; }
   @keyframes mf-av-pulso { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
   @media (prefers-reduced-motion: reduce) { .mf-av-cuerpo, .mf-av-flecha { transition: none !important; } .mf-av-cuerpo .mf-av-int > *, .mf-av-punto { animation: none !important; } }
+  .mf-claro { color: #001E62; }
+  .mf-claro .opacity-80, .mf-claro .opacity-90 { opacity: 1 !important; }
+  .mf-claro [style*="color: rgb(255, 255, 255)"] { color: #001E62 !important; }
+  .mf-claro [style*="background: rgba(255, 255, 255"] { background: rgba(0, 30, 98, 0.07) !important; }
+  .mf-claro [style*="rgba(255, 209, 102"] { background: #FFF3DC !important; }
+  .mf-claro [style*="1px solid rgba(255, 255, 255"], .mf-claro [style*="1.5px solid rgba(255, 255, 255"] { border-color: rgba(0, 30, 98, 0.25) !important; }
+  .mf-claro [style*="dashed rgb(255, 255, 255)"], .mf-claro [style*="solid rgb(255, 255, 255)"] { border-color: #001E62 !important; }
+  .mf-claro [style*="background: rgb(255, 255, 255)"] { background: #001E62 !important; color: #fff !important; }
   .mf-avisos { background: #FFF3DC !important; color: #001E62 !important; border: 1px solid #E0B800; }
   .mf-avisos [style*="color: rgb(255, 255, 255)"], .mf-avisos [style*="color:#fff"] { color: #001E62 !important; }
   .mf-avisos [style*="rgb(185, 196, 224)"] { color: #7A4A12 !important; }
@@ -5264,7 +5272,7 @@ function App() {
                   {item.label}
                 </span>
                 {!!item.badge && (
-                  <span className="text-[11px] font-bold px-1.5 py-0.5 animate-pulse" style={ { background: "#B45309", color: "white", borderRadius: 8 } }>
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 animate-pulse" style={ { background: "#FFD100", color: "#001E62", borderRadius: 8 } }>
                     {item.badge}
                   </span>
                 )}
@@ -7311,6 +7319,31 @@ function elegirIdeas(rutas, ronda) {
 }
 
 // ---- Tarjetas del Dashboard: Barrios y Prospectos (azul y gris; nada depende del rojo/verde) ----
+// Tarjeta estándar de MetaForce (guía de estilo): franja azul clara arriba con icono, título, subtítulo y acción.
+function TarjetaA({ icono, titulo, sub, subAviso, accion, urgente, onClick, children, sinRelleno, cls }) {
+  const cab = (
+    <>
+      <span className="flex items-center justify-center shrink-0" style={ { width: 32, height: 32, borderRadius: 10, background: "#fff", fontSize: 17 } } aria-hidden="true">{icono}</span>
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block font-extrabold" style={ { color: "#001E62", fontSize: 15, lineHeight: 1.2 } }>{titulo}</span>
+        {sub && <span className="block text-xs" style={ { color: "#5A6680", fontWeight: 500 } }>{sub}</span>}
+        {subAviso && <span className="block text-xs font-bold" style={ { color: "#B45309" } }>{subAviso}</span>}
+      </span>
+      {accion ? <span className="shrink-0">{accion}</span> : onClick ? <span aria-hidden="true" style={ { color: "#0072CE", fontSize: 20, fontWeight: 700 } }>›</span> : null}
+    </>
+  );
+  const estiloCab = { background: "#E3EDFA", borderBottom: "1px solid #C9DAF2", padding: "10px 14px", minHeight: 52 };
+  return (
+    <section className={"min-w-0" + (cls ? " " + cls : "")} style={ { background: "#fff", border: urgente ? "3px solid #FFD100" : "1px solid #DFE5EF", borderRadius: 16, boxShadow: "0 2px 8px rgba(0,30,98,.07)", overflow: "hidden", marginBottom: 16 } }>
+      {onClick ? (
+        <button type="button" onClick={onClick} className="flex items-center gap-2.5 w-full" style={ { ...estiloCab, border: 0, borderBottom: "1px solid #C9DAF2" } }>{cab}</button>
+      ) : (
+        <div className="flex items-center gap-2.5" style={ estiloCab }>{cab}</div>
+      )}
+      <div style={ sinRelleno ? undefined : { padding: 14 } }>{children}</div>
+    </section>
+  );
+}
 function TarjetaCabecera({ icono, titulo, sub, onClick }) {
   return (
     <button type="button" onClick={onClick} className="flex items-center gap-3 w-full text-left mb-3" style={ { background: "none", border: 0, padding: 0 } }>
@@ -7361,8 +7394,7 @@ function BarriosTarjeta({ clientes, clientesMovil, onAbrir, ajustes, visitas, pr
   const usado = periodo === "mes" && rank.mes.length ? "mes" : "siempre";
   const seg = (k, t) => <button key={k} type="button" onClick={() => setPeriodo(k)} className="flex-1 font-bold text-xs" style={ { minHeight: 32, borderRadius: 8, border: 0, background: usado === k ? "#001E62" : "transparent", color: usado === k ? "#fff" : "#001E62" } }>{t}</button>;
   return (
-    <div className="bg-white rounded-2xl border shadow-sm p-4 mb-4" style={ { borderColor: "#DFE5EF" } }>
-      <TarjetaCabecera icono="🏘️" titulo="Barrios" sub={enCurso.length > 0 ? enCurso.length + (enCurso.length === 1 ? " barrio en tu recorrido" : " barrios en tu recorrido") : "Elige a dónde ir hoy"} onClick={onAbrir} />
+    <TarjetaA icono="🏘️" titulo="Barrios" sub={enCurso.length > 0 ? enCurso.length + (enCurso.length === 1 ? " barrio en tu recorrido" : " barrios en tu recorrido") : "Elige a dónde ir hoy"} onClick={onAbrir}>
       {sig ? (
         <div className="rounded-xl p-3 mb-3" style={ { background: "#E3EDFA", border: "2px solid #0072CE" } }>
           <div className="text-xs font-extrabold" style={ { color: "#0072CE" } }>👉 SIGUIENTE</div>
@@ -7390,7 +7422,7 @@ function BarriosTarjeta({ clientes, clientesMovil, onAbrir, ajustes, visitas, pr
           <div className="flex flex-wrap gap-2">{topPros.map((x, i) => <span key={i} className="inline-flex items-center gap-2 rounded-full px-3 text-xs font-bold" style={ { minHeight: 32, background: "#E3EDFA", color: "#001E62" } }><span style={ { overflowWrap: "anywhere" } }>{x.nombre}</span><span className="font-extrabold rounded-full px-2" style={ { background: "#001E62", color: "#fff", fontSize: 11 } }>{x.n}</span></span>)}</div>
         </div>
       )}
-    </div>
+    </TarjetaA>
   );
 }
 
@@ -7421,8 +7453,7 @@ function ProspectosTarjeta({ prospectos, clientes, onAbrir }) {
     </div>
   );
   return (
-    <div className="bg-white rounded-2xl border shadow-sm p-4 mb-4" style={ { borderColor: "#DFE5EF" } }>
-      <TarjetaCabecera icono="👥" titulo="Prospectos" sub={todos.length ? todos.length + " anotados en total" : null} onClick={onAbrir} />
+    <TarjetaA icono="👥" titulo="Prospectos" sub={todos.length ? todos.length + " anotados en total" : null} onClick={onAbrir}>
       {todos.length === 0 ? (
         <div className="text-sm font-bold" style={ { color: "#5A6680" } }>Aún sin prospectos. Anótalos con el botón ➕ cuando andes en un barrio.</div>
       ) : (
@@ -7449,7 +7480,7 @@ function ProspectosTarjeta({ prospectos, clientes, onAbrir }) {
           <div className="flex gap-2 mt-1">{["hace 3 sem", "hace 2", "anterior", "esta"].map((t) => <span key={t} className="flex-1 text-center" style={ { fontSize: 10, color: "#5A6680" } }>{t}</span>)}</div>
         </>
       )}
-    </div>
+    </TarjetaA>
   );
 }
 
@@ -8642,9 +8673,9 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
     ? <React.Fragment>Próximo escalón: <span style={ { color: C.blue } }>{fmtMiles(tramoSig.monto, 0)}</span>{opcionesEsc ? " · " + opcionesEsc : ""}</React.Fragment>
     : "★ Tramo máximo alcanzado";
   return (
-    <div className="rounded-xl mb-6 overflow-hidden" style={ { background: "#fff", color: C.navy, border: "1px solid " + C.bd } }>
+    <TarjetaA icono="💰" titulo="Comisión del ciclo" sub={"Comisión de " + mesLabel(periodoVisto).split(" ")[0] + " · se cobra en " + mesLabel(sumarMesClave(periodoVisto, 2)).split(" ")[0].toLowerCase()} sinRelleno>
+    <div style={ { color: C.navy } }>
       <div style={ { padding: "12px 14px 10px", borderBottom: "1px solid #E4E8F0" } }>
-        <div style={ { fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: C.mu } }>Comisión de {mesLabel(periodoVisto).split(" ")[0]} · se cobra en {mesLabel(sumarMesClave(periodoVisto, 2)).split(" ")[0]}</div>
         <div style={ { display: "flex", alignItems: "baseline", gap: 6, marginTop: 8 } }>
           <div style={ { fontSize: 34, fontWeight: 800, lineHeight: 1, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" } }>{fmtMiles(comision.total)}</div>
           <div style={ { fontSize: 12, fontWeight: 600, color: C.mu } }>estimada</div>
@@ -8757,6 +8788,7 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
       </div>
       )}
     </div>
+    </TarjetaA>
   );
 }
 
@@ -12030,12 +12062,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
           .reverse();
         const mesesVisibles = historialAbierto ? mesesCobrados : mesesCobrados.slice(0, 2);
         return (
-          <div className="mb-6">
-            <div className="bg-white rounded-xl border overflow-hidden" style={ { borderColor: "#DFE5EF" } }>
-              <div className="px-4 pt-3 pb-1.5 flex items-baseline gap-2">
-                <span className="text-xs font-bold uppercase tracking-wide" style={ { color: "#5A6680" } }>Comisiones</span>
-                <span className="text-sm font-bold" style={ { color: "#001E62" } }>· Lo que cobras</span>
-              </div>
+          <TarjetaA icono="💵" titulo="Comisiones" sub="Lo que cobras" sinRelleno>
               {!mostrarCobroMes && !filaRescate && (
                 <p className="px-4 pb-3 text-xs" style={ { color: "#5A6680" } }>Todavía no hay cobros por mostrar.</p>
               )}
@@ -12089,8 +12116,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
                   )}
                 </div>
               )}
-            </div>
-          </div>
+          </TarjetaA>
         );
       })())}
 
@@ -12144,13 +12170,16 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
       </div>
 
       {onAbrirComision && periodoRescateActivo && rescateCandidatos.length > 0 && bloqueOrd("cobro", "Asegurar comisión", (
-        <div className="rounded-xl border bg-white overflow-hidden" style={ { borderColor: rescateDiasRestantes !== null && rescateDiasRestantes <= 3 ? "#FFD100" : "#DFE5EF", borderWidth: rescateDiasRestantes !== null && rescateDiasRestantes <= 3 ? 3 : 1 } }>
-          <div className="flex items-center justify-between gap-2 px-4 py-2.5" style={ { background: "#001E62", color: "#fff" } }>
-            <span className="font-bold text-sm min-w-0">💰 Asegurar comisión{rescateDiasRestantes !== null && rescateDiasRestantes <= 3 && <span style={ { color: "#FFD100", marginLeft: 8 } }>⚠ {rescateDiasRestantes <= 0 ? "Vence hoy" : rescateDiasRestantes === 1 ? "Queda 1 día" : "Quedan " + rescateDiasRestantes + " días"}</span>}</span>
-            <button type="button" onClick={onAbrirComision} className="text-xs font-bold rounded-lg px-3" style={ { minHeight: 32, background: "#fff", color: "#001E62", border: 0 } }>⤢ Pantalla completa</button>
-          </div>
+        <TarjetaA
+          icono="💰"
+          titulo="Asegurar comisión"
+          subAviso={rescateDiasRestantes !== null && rescateDiasRestantes <= 3 ? "⚠ " + (rescateDiasRestantes <= 0 ? "Vence hoy" : rescateDiasRestantes === 1 ? "Queda 1 día" : "Quedan " + rescateDiasRestantes + " días") : null}
+          urgente={rescateDiasRestantes !== null && rescateDiasRestantes <= 3}
+          accion={<button type="button" onClick={onAbrirComision} className="text-xs font-bold rounded-full px-3" style={ { minHeight: 32, background: "#fff", color: "#0072CE", border: 0 } }>⤢ Pantalla completa</button>}
+          sinRelleno
+        >
           <div style={ { padding: 12, background: "#F3F6FB" } }>{vistaCobros}</div>
-        </div>
+        </TarjetaA>
       ))}
       {bloqueOrd("comision", "Comisión del ciclo", (
       esNuevo && esActual && comision.completo && vistaComision === "nueva" ? (
@@ -12193,12 +12222,9 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
           )}
         </React.Fragment>
       ) : (
-      <div className="rounded-xl p-5 mb-6 text-white" style={ { background: "#001E62" } }>
-        <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
-          <h2 className="font-semibold text-sm opacity-90 flex items-center gap-1.5">
-            <span aria-hidden="true">{esActual ? "🔵" : "⚪"}</span>
-            {mesLabel(periodoVisto)} → {esActual ? "cobras" : "cobraste"} en {mesLabel(sumarMesClave(periodoVisto, 2))}
-          </h2>
+      <TarjetaA icono="💰" titulo="Comisión del ciclo" sub={mesLabel(periodoVisto) + " → " + (esActual ? "cobras" : "cobraste") + " en " + mesLabel(sumarMesClave(periodoVisto, 2))}>
+      <div className="mf-claro">
+        <div className="flex items-center justify-end flex-wrap gap-2 mb-2">
           {esNuevo && esActual && comision.completo && (
             <button type="button" onClick={() => cambiarVistaComision("nueva")} style={ { background: "transparent", border: 0, color: "#fff", opacity: 0.6, fontSize: 11, textDecoration: "underline", padding: "2px 0" } }>
               Vista nueva
@@ -12490,6 +12516,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
           </p>
         )}
       </div>
+      </TarjetaA>
       )
       ))}
 
@@ -12702,14 +12729,10 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
       ) : null)}
 
       {bloqueOrd("planes", "Planes del período", (
-        <div className="bg-white rounded-xl border p-4 mb-6" style={ { borderColor: "#DFE5EF" } }>
-          <div className="flex items-center justify-between gap-1.5 mb-1.5">
-            <h2 className="font-semibold text-sm" style={ { color: "#001E62" } }>Planes del período</h2>
-            <span className="flex items-center gap-1.5 shrink-0">
+        <TarjetaA icono="📦" titulo="Planes del período" accion={<span className="flex items-center gap-1.5">
               <button type="button" onClick={() => onVerClientes({ periodo: periodoVisto, filtroPlan: "SINGLE" })} className="text-[11.5px] font-semibold px-2 py-1.5 rounded-md whitespace-nowrap" style={ { background: "#E3EDFA", color: "#0072CE" } }>{singlesInstalados} Singles ›</button>
               <button type="button" onClick={() => onVerClientes({ periodo: periodoVisto, filtroPlan: "DOBLE" })} className="text-[11.5px] font-semibold px-2 py-1.5 rounded-md whitespace-nowrap" style={ { background: "#E3EDFA", color: "#0072CE" } }>{doblesInstalados} Dobles ›</button>
-            </span>
-          </div>
+            </span>}>
           {(() => {
             const celda = (clave, nombre, n, max, color, alTocar, etiquetaAria) => (
               <button key={clave} type="button" onClick={alTocar} aria-label={etiquetaAria} className="text-left flex flex-col justify-center gap-1" style={ { minHeight: 44, minWidth: 0 } }>
@@ -12784,14 +12807,12 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
         );
       })()}
 
-        </div>
+        </TarjetaA>
       ))}
 
       {bloqueOrd("dia", "Mejor día de la semana", (
-        <div className="bg-white rounded-xl border p-4 mb-6" style={ { borderColor: "#DFE5EF" } }>
-          <h2 className="font-semibold text-sm" style={ { color: "#001E62" } }>{modoMejorDia === "ing" ? "Mejor día para vender" : "Mejor día de instalación"}</h2>
-          <p className="text-xs" style={ { color: "#5A6680" } }>{modoMejorDia === "ing" ? "Por fecha de ingreso" : "Por fecha de instalación"} · últimos 3 ciclos</p>
-          <div className="flex rounded-xl p-[3px] mt-2.5 mb-3" style={ { background: "#F3F6FB", border: "1px solid #DFE5EF" } }>
+        <TarjetaA icono="📅" titulo={modoMejorDia === "ing" ? "Mejor día para vender" : "Mejor día de instalación"} sub={(modoMejorDia === "ing" ? "Por fecha de ingreso" : "Por fecha de instalación") + " · últimos 3 ciclos"}>
+          <div className="flex rounded-xl p-[3px] mb-3" style={ { background: "#F3F6FB", border: "1px solid #DFE5EF" } }>
             {[["ing", "Ingreso"], ["ins", "Instalación"]].map(([k, n]) => (
               <button key={k} type="button" onClick={() => cambiarModoMejorDia(k)} className="flex-1 rounded-[9px] text-sm font-bold" style={ { height: 44, background: modoMejorDia === k ? "#001E62" : "transparent", color: modoMejorDia === k ? "white" : "#5A6680" } }>{n}</button>
             ))}
@@ -12803,15 +12824,15 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
               <div className="grid gap-1.5 items-end" style={ { gridTemplateColumns: "repeat(7, 1fr)", height: 176 } }>
                 {diasSemana.map((d) => (
                   <div key={d.k} className="flex flex-col items-center justify-end h-full gap-1 text-[11px]">
-                    <span className="font-bold font-mono" style={ { color: d.mejor ? "#B45309" : "#001E62" } }>{d.n}{d.mejor ? " ★" : ""}</span>
-                    <span className="block w-full rounded-t-md" style={ { height: Math.max(4, (d.n / maxPorDia) * 78) + "%", background: d.mejor ? "#B45309" : "#001E62" } } />
+                    <span className="font-bold font-mono" style={ { color: d.mejor ? "#0072CE" : "#001E62" } }>{d.n}{d.mejor ? " ★" : ""}</span>
+                    <span className="block w-full rounded-t-md" style={ { height: Math.max(4, (d.n / maxPorDia) * 78) + "%", background: d.mejor ? "#0072CE" : "#001E62" } } />
                     <span style={ { color: "#5A6680" } }>{d.l}</span>
                   </div>
                 ))}
               </div>
             </>
           )}
-        </div>
+        </TarjetaA>
       ))}
 
 
@@ -12826,17 +12847,13 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
           </div>
         );
         return (
-          <button type="button" onClick={onIrAVentas} className="block w-full text-left bg-white rounded-lg border border-gray-200 shadow-sm p-5">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <h2 className="font-semibold text-sm">💬 Ventas por mensajes · este mes</h2>
-              <span aria-hidden="true" style={ { color: "#001E62", fontSize: 18 } }>›</span>
-            </div>
+          <TarjetaA icono="💬" titulo="Ventas por mensajes" sub="Este mes" onClick={onIrAVentas}>
             <div className="grid gap-4" style={ { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }>
               {dato(vh.enviadosMes, "mensajes enviados")}
               {dato(`${vh.referidos.guardados} · ${vh.referidos.contrataron}`, "referidos guardados · ya son clientes")}
               {dato(vh.ventasMes.total, "ventas por beneficio compartido")}
             </div>
-          </button>
+          </TarjetaA>
         );
       })())}
 
@@ -13063,7 +13080,7 @@ function AvanceMetasCard({ onMarcarInstalado, onReprogramar, onCopiarMensaje, co
   const tarjetaCls = "bg-white rounded-lg border border-gray-200 shadow-sm p-5 mb-6";
   if (parte === "dias") {
     return (
-      <div className={tarjetaCls}>
+      <TarjetaA icono="📊" titulo="Instalaciones por día">
       <div className="relative">
         {menuAbierto === "opc" && (
           <div aria-hidden="true" onClick={() => setMenuAbierto(null)} style={ { position: "fixed", top: 0, right: 0, bottom: 0, left: 0, zIndex: 10 } } />
@@ -13225,18 +13242,11 @@ function AvanceMetasCard({ onMarcarInstalado, onReprogramar, onCopiarMensaje, co
           </>
       </div>
       )}
-      </div>
+      </TarjetaA>
     );
   }
   return (
-    <div className={tarjetaCls}>
-      <div className="flex items-baseline justify-between flex-wrap gap-2">
-        <h2 className="font-semibold text-sm" style={ { color: "#001E62" } }>{cerrado ? "Cómo cerró el período" : "Avance del período"}</h2>
-        <div className="text-xs flex items-center gap-2" style={ { color: "#5A6680" } }>
-          <span>{cerrado ? "Período cerrado" : "Día " + hoy}</span>
-          <button type="button" onClick={() => setEditMetas(!editMetas)} className="underline underline-offset-2" style={ { color: "#5A6680" } }>✎ Metas</button>
-        </div>
-      </div>
+    <TarjetaA icono="🎯" titulo={cerrado ? "Cómo cerró el período" : "Avance del período"} sub={cerrado ? "Período cerrado" : "Día " + hoy} accion={<button type="button" onClick={() => setEditMetas(!editMetas)} className="text-xs font-bold rounded-full px-3" style={ { minHeight: 32, background: "#fff", color: "#0072CE", border: 0 } }>✎ Metas</button>}>
 
       {editMetas && (
         <div className="mt-3 rounded-lg p-3" style={ { background: "#F3F6FB", border: "1px solid #DFE5EF" } }>
@@ -13298,7 +13308,7 @@ function AvanceMetasCard({ onMarcarInstalado, onReprogramar, onCopiarMensaje, co
         );
       })()}
 
-    </div>
+    </TarjetaA>
   );
 }
 
