@@ -6270,10 +6270,10 @@ function SimuladorArpuModal({ arpuActual, clientesActuales, dineroActual, metaAr
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg p-6 max-w-md w-full max-h-[85vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-1">
-          <h3 className="font-semibold text-lg">🧮 Simulador de metas</h3>
-          <button onClick={onClose} className="text-sm" style={ { color: "#5A6680" } }>✕</button>
+      <div className="bg-white p-6 max-w-md w-full max-h-[85vh] overflow-y-auto" style={ { borderRadius: 16 } }>
+        <div className="flex items-center justify-between mb-1" style={ { margin: "-24px -24px 12px", padding: "10px 24px", background: "#E3EDFA", borderBottom: "1px solid #C9DAF2", minHeight: 52 } }>
+          <h3 className="font-extrabold" style={ { color: "#001E62", fontSize: 15 } }>🧮 Simulador de metas</h3>
+          <button onClick={onClose} className="text-sm flex items-center justify-center rounded-lg" aria-label="Cerrar" style={ { color: "#001E62", background: "#fff", width: 32, height: 32 } }>✕</button>
         </div>
         <p className="text-xs mb-4" style={ { color: "#9CA3AF" } }>
           Agrega planes hipotéticos (todavía no vendidos) para ver en cuánto quedarían Clientes, Ingreso, ARPU y tu comisión estimada si los sumaras a lo que ya tienes este período.
@@ -13952,10 +13952,10 @@ const CHIPS_WEB_BASE = [
 function SelectorColumnasModal({ orden, visibles, onToggle, onMover, onClose, chipsOrden, chipsOcultos, onToggleChip, onResetChips }) {
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg p-6 max-w-sm w-full max-h-[85vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-1">
-          <h3 className="font-semibold text-lg">🧱 Columnas</h3>
-          <button onClick={onClose} className="text-sm" style={ { color: "#5A6680" } }>✕</button>
+      <div className="bg-white p-6 max-w-sm w-full max-h-[85vh] overflow-y-auto" style={ { borderRadius: 16 } }>
+        <div className="flex items-center justify-between mb-1" style={ { margin: "-24px -24px 12px", padding: "10px 24px", background: "#E3EDFA", borderBottom: "1px solid #C9DAF2", minHeight: 52 } }>
+          <h3 className="font-extrabold" style={ { color: "#001E62", fontSize: 15 } }>🧱 Columnas</h3>
+          <button onClick={onClose} className="text-sm flex items-center justify-center rounded-lg" aria-label="Cerrar" style={ { color: "#001E62", background: "#fff", width: 32, height: 32 } }>✕</button>
         </div>
         <p className="text-xs mb-4" style={ { color: "#9CA3AF" } }>
           Elige qué columnas ver y usa las flechas para moverlas (también puedes arrastrar los encabezados en la tabla).
@@ -15695,10 +15695,10 @@ function ClientesTab({ movilesEliminados, clientes, clientesCompletos, prospecto
 
       {papeleraAbierta && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 max-w-lg w-full max-h-[80vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold">Clientes eliminados</h3>
-              <button onClick={() => setPapeleraAbierta(false)} className="text-sm" style={ { color: "#5A6680" } }>✕</button>
+          <div className="bg-white p-6 max-w-lg w-full max-h-[80vh] overflow-y-auto" style={ { borderRadius: 16 } }>
+            <div className="flex items-center justify-between mb-4" style={ { margin: "-24px -24px 16px", padding: "10px 24px", background: "#E3EDFA", borderBottom: "1px solid #C9DAF2", minHeight: 52 } }>
+              <h3 className="font-extrabold" style={ { color: "#001E62", fontSize: 15 } }>🗑️ Clientes eliminados</h3>
+              <button onClick={() => setPapeleraAbierta(false)} className="text-sm flex items-center justify-center rounded-lg" aria-label="Cerrar" style={ { color: "#001E62", background: "#fff", width: 32, height: 32 } }>✕</button>
             </div>
             {eliminados.length === 0 ? (
               <p className="text-sm" style={ { color: "#5A6680" } }>No hay clientes eliminados.</p>
@@ -17368,14 +17368,14 @@ function ClientesMovilPanel({ clientesMovil, onAgregar, onEditar, onEliminar, me
     <div>
       {formAbierto && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-        <div ref={formRef} className="bg-white rounded-lg shadow-lg p-4 sm:p-6 w-full max-w-lg max-h-full overflow-y-auto">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-semibold">{editingId ? "Editar Cliente Móvil" : "Nuevo Cliente Móvil"}</h2>
+        <div ref={formRef} className="bg-white shadow-lg p-4 sm:p-6 w-full max-w-lg max-h-full overflow-y-auto" style={ { borderRadius: 16 } }>
+          <div className="flex items-center justify-between mb-3 -mx-4 -mt-4 px-4 sm:-mx-6 sm:-mt-6 sm:px-6" style={ { background: "#E3EDFA", borderBottom: "1px solid #C9DAF2", minHeight: 52 } }>
+            <h2 className="font-extrabold" style={ { color: "#001E62", fontSize: 15 } }>📱 {editingId ? "Editar Cliente Móvil" : "Nuevo Cliente Móvil"}</h2>
             <button
               type="button"
               onClick={cancelEdit}
-              className="text-lg leading-none w-9 h-9 flex items-center justify-center rounded-md"
-              style={ { color: "#5A6680" } }
+              className="text-lg leading-none w-8 h-8 flex items-center justify-center rounded-lg"
+              style={ { color: "#001E62", background: "#fff" } }
               aria-label="Cerrar formulario"
             >
               ✕
@@ -18128,7 +18128,7 @@ function HistorialTab({ entradas, onDeshacer, clientes = [], onAbrirCliente }) {
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-        <h2 className="text-lg font-semibold" style={ { color: "#001E62" } }>📜 Historial de cambios</h2>
+        <h1 className="text-xl font-extrabold">📜 Historial de cambios</h1>
         <div className="flex gap-2 w-full sm:w-auto">
           <select
             value={filtroEntidad}
@@ -18168,7 +18168,7 @@ function HistorialTab({ entradas, onDeshacer, clientes = [], onAbrirCliente }) {
       </div>
 
       {filtradas.length === 0 ? (
-        <div className="text-sm text-center py-10 rounded-lg border" style={ { color: "#5A6680", borderColor: "#DFE5EF", background: "#fff" } }>
+        <div className="mf-tarj text-sm text-center py-10 px-4" style={ { color: "#5A6680", background: "#fff" } }>
           {entradas.length === 0
             ? "Todavía no hay cambios registrados. Aquí vas a ver cada vez que agregues, edites o elimines un cliente, un Cliente Móvil, una meta, el estado de una factura o la configuración."
             : "No hay cambios que coincidan con esa búsqueda."}
@@ -18183,7 +18183,7 @@ function HistorialTab({ entradas, onDeshacer, clientes = [], onAbrirCliente }) {
                 const entidadLabel = ENTIDAD_LABEL[e.entidad] || e.entidad;
                 const clienteVivo = e.entidad === "cliente" && e.refId ? clientes.find((c) => c.id === e.refId) : null;
                 return (
-                  <div key={e.id} className="rounded-lg border px-4 py-3 bg-white" style={ { borderColor: "#DFE5EF" } }>
+                  <div key={e.id} className="mf-tarj px-4 py-3 bg-white">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-2.5">
                         <span
@@ -20289,18 +20289,21 @@ function FormularioCliente({ form, setForm, onSubmit, editing, editingId, onCanc
 
 function SeccionFormulario({ titulo, defaultOpen = true, children }) {
   const [abierta, setAbierta] = useState(defaultOpen);
+  const ico = { "Datos del cliente": "👤", "Plan y facturación": "🧾", "Observaciones": "📝" }[titulo] || "📋";
   return (
-    <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+    <div className="mf-tarj bg-white overflow-hidden">
       <button
         type="button"
         onClick={() => setAbierta((v) => !v)}
-        className="w-full flex items-center justify-between px-5 py-3 text-left"
+        className="w-full flex items-center gap-2.5 text-left"
+        style={ { background: "#E3EDFA", borderBottom: abierta ? "1px solid #C9DAF2" : 0, padding: "10px 14px", minHeight: 52 } }
       >
-        <span className="text-sm font-semibold" style={ { color: "#001E62" } }>{titulo}</span>
-        <span className="text-xs" style={ { color: "#9CA3AF" } }>{abierta ? "▲" : "▼"}</span>
+        <span className="flex items-center justify-center shrink-0" style={ { width: 32, height: 32, borderRadius: 10, background: "#fff", fontSize: 17 } } aria-hidden="true">{ico}</span>
+        <span className="flex-1 font-extrabold" style={ { color: "#001E62", fontSize: 15 } }>{titulo}</span>
+        <span style={ { color: "#0072CE", fontWeight: 700 } }>{abierta ? "▴" : "▾"}</span>
       </button>
       {abierta && (
-        <div className="px-5 pb-5 pt-1 border-t" style={ { borderColor: "#F0F0EF" } }>
+        <div className="px-5 pb-5 pt-3">
           {children}
         </div>
       )}
@@ -20428,10 +20431,10 @@ function BuscadorClientesModal({ clientes, convergencias, onElegir, onClose }) {
 function SelectorNuevoModal({ onClose, onHogar, onConvergencia, barriosRecorrido, onProspecto }) {
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg p-6 max-w-sm w-full">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-lg">¿Qué quieres agregar?</h3>
-          <button onClick={onClose} className="text-sm" style={ { color: "#5A6680" } }>✕</button>
+      <div className="bg-white p-6 max-w-sm w-full overflow-hidden" style={ { borderRadius: 16 } }>
+        <div className="flex items-center justify-between mb-4" style={ { margin: "-24px -24px 16px", padding: "10px 24px", background: "#E3EDFA", borderBottom: "1px solid #C9DAF2", minHeight: 52 } }>
+          <h3 className="font-extrabold" style={ { color: "#001E62", fontSize: 15 } }>➕ ¿Qué quieres agregar?</h3>
+          <button onClick={onClose} className="text-sm flex items-center justify-center rounded-lg" aria-label="Cerrar" style={ { color: "#001E62", background: "#fff", width: 32, height: 32 } }>✕</button>
         </div>
         <div className="flex flex-col gap-2">
           <button
@@ -20497,8 +20500,8 @@ function ConfirmarFacturaModal({ nombre, n, nuevoEstado, permiteParcial, saldoPe
   const saldo = pagar && n === 1 && !!saldoPendiente;
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg p-6 max-w-sm w-full">
-        <h3 className="font-semibold mb-2 flex items-center gap-2" style={ { color: "#001E62" } }>
+      <div className="bg-white p-6 max-w-sm w-full" style={ { borderRadius: 16 } }>
+        <h3 className="font-extrabold mb-2 flex items-center gap-2" style={ { color: "#001E62" } }>
           <span aria-hidden="true">{pagar ? "✓" : "↩"}</span>
           {elegir ? `¿Qué pagó ${nombre}?` : saldo ? "¿Pagó el saldo?" : pagar ? "¿Marcar como pagada?" : "¿Desmarcar como pagada?"}
         </h3>
@@ -20554,8 +20557,8 @@ function ConfirmarFacturaModal({ nombre, n, nuevoEstado, permiteParcial, saldoPe
 function ConfirmModal({ onCancel, onConfirm }) {
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 max-w-sm w-full">
-        <h3 className="font-semibold mb-2 flex items-center gap-2">
+      <div className="bg-white p-6 max-w-sm w-full" style={ { borderRadius: 16 } }>
+        <h3 className="font-extrabold mb-2 flex items-center gap-2">
           <span aria-hidden="true">⚠️</span> ¿Eliminar cliente?
         </h3>
         <p className="text-sm mb-5" style={ { color: "#5A6680" } }>Esta acción no se puede deshacer.</p>
@@ -20575,13 +20578,13 @@ function ConfigModal({ espacios, setEspacios, onClose, onDeshacer, puedeDeshacer
   const rowStyle = { color: "#001E62", border: "2px solid #DFE5EF", background: "#fff" };
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl p-5 max-w-sm w-full">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-bold text-lg flex items-center gap-2" style={ { color: "#001E62" } }>⚙️ Configuración</h3>
+      <div className="bg-white p-5 max-w-sm w-full overflow-hidden" style={ { borderRadius: 16 } }>
+        <div className="flex items-center justify-between mb-4" style={ { margin: "-20px -20px 16px", padding: "10px 20px", background: "#E3EDFA", borderBottom: "1px solid #C9DAF2", minHeight: 52 } }>
+          <h3 className="font-extrabold flex items-center gap-2" style={ { color: "#001E62", fontSize: 15 } }>⚙️ Configuración</h3>
           <button
             onClick={onClose}
             className="text-sm flex items-center justify-center rounded-lg"
-            style={ { color: "#5A6680", background: "#F3F6FB", width: 36, height: 36 } }
+            style={ { color: "#001E62", background: "#fff", width: 32, height: 32 } }
             aria-label="Cerrar"
           >
             ✕
