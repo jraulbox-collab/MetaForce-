@@ -114,6 +114,18 @@
   .mf-side-it.on { background: rgba(255,255,255,0.14); color: #fff; font-weight: 700; }
   .mf-side-it:hover { background: rgba(255,255,255,0.08); }
   .mf-side-it.on:hover { background: rgba(255,255,255,0.14); }
+  .mf-av-cuerpo { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .28s ease, visibility 0s linear .28s; }
+  .mf-av-cuerpo[data-abierto="1"] { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .28s ease, visibility 0s; }
+  .mf-av-int { min-height: 0; overflow: hidden; }
+  .mf-av-cuerpo[data-abierto="1"] .mf-av-int > * { animation: mf-av-in .32s ease both; }
+  .mf-av-cuerpo[data-abierto="1"] .mf-av-int > *:nth-child(2) { animation-delay: .06s; }
+  .mf-av-cuerpo[data-abierto="1"] .mf-av-int > *:nth-child(3) { animation-delay: .12s; }
+  .mf-av-cuerpo[data-abierto="1"] .mf-av-int > *:nth-child(4) { animation-delay: .18s; }
+  .mf-av-cuerpo[data-abierto="1"] .mf-av-int > *:nth-child(n+5) { animation-delay: .24s; }
+  @keyframes mf-av-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  .mf-av-punto { display: inline-block; animation: mf-av-pulso 1.6s ease-in-out infinite; }
+  @keyframes mf-av-pulso { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+  @media (prefers-reduced-motion: reduce) { .mf-av-cuerpo, .mf-av-flecha { transition: none !important; } .mf-av-cuerpo .mf-av-int > *, .mf-av-punto { animation: none !important; } }
   .mf-avisos { background: #FFF3DC !important; color: #001E62 !important; border: 1px solid #E0B800; }
   .mf-avisos [style*="color: rgb(255, 255, 255)"], .mf-avisos [style*="color:#fff"] { color: #001E62 !important; }
   .mf-avisos [style*="rgb(185, 196, 224)"] { color: #7A4A12 !important; }
@@ -11671,11 +11683,11 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
             >
               <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">🔔</span>
               <span className="min-w-0 flex-1 truncate text-sm">
-                <b>{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}</b>{hayUrgente && <b style={ { marginLeft: 6 } }>● urgente</b>}{!avisosAbiertos && <span className="font-semibold"> · {resumenTxt}</span>}
+                <b>{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}</b>{hayUrgente && <b style={ { marginLeft: 6 } }><span className="mf-av-punto">●</span> urgente</b>}{!avisosAbiertos && <span className="font-semibold"> · {resumenTxt}</span>}
               </span>
-              <span className="shrink-0 text-xs font-bold" style={ { color: "#001E62" } }>{avisosAbiertos ? "Cerrar ▲" : "Ver ▼"}</span>
+              <span className="shrink-0 text-xs font-bold flex items-center gap-1" style={ { color: "#001E62" } }>{avisosAbiertos ? "Cerrar" : "Ver"}<span className="mf-av-flecha" style={ { display: "inline-block", transition: "transform .25s ease", transform: avisosAbiertos ? "rotate(180deg)" : "none" } }>▼</span></span>
             </button>
-            {avisosAbiertos && (<>
+            <div className="mf-av-cuerpo" data-abierto={avisosAbiertos ? "1" : "0"} aria-hidden={!avisosAbiertos}><div className="mf-av-int"><>
             {matchVencido && lineaMatch(false)}
             {hayMsg && (
               <button
@@ -11773,7 +11785,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
                 onVerCliente={onVerCliente}
               />
             )}
-            </>)}
+            </></div></div>
           </div>
         );
       })()}
