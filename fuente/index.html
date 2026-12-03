@@ -5555,7 +5555,7 @@ function App() {
         );
       })()}
       <main
-        className={"flex-1 min-w-0 w-full px-4 pt-20 pb-32 sm:px-8 sm:pt-20 sm:pb-32 md:pt-7 md:pb-7 max-w-5xl" + (slide ? " mf-slide-" + slide : fadeTab ? " mf-fade-tab" : "") + (tab === "dashboard" || tab === "clientes" || tab === "alertas" ? " mf-esp" : "")}
+        className={"flex-1 min-w-0 w-full px-4 pt-20 pb-32 sm:px-8 sm:pt-20 sm:pb-32 md:pt-7 md:pb-7 max-w-5xl" + (tab === "dashboard" ? " xl:max-w-[1240px]" : "") + (slide ? " mf-slide-" + slide : fadeTab ? " mf-fade-tab" : "") + (tab === "dashboard" || tab === "clientes" || tab === "alertas" ? " mf-esp" : "")}
         style={ { ...(tab === "dashboard" || tab === "clientes" || tab === "alertas" ? { "--mf-gap": espacios[tab === "dashboard" ? "dash" : tab === "clientes" ? "cli" : "msj"] + "px" } : {}), ...(cadena ? { paddingBottom: 230 } : {}) } }
       >
         {!loaded && !clientesDeCache ? (
@@ -10325,7 +10325,8 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
     const orden = oculto ? 1000 + ordenActual.indexOf(id) : ordenActual.indexOf(id);
     const btn = { height: 44, minWidth: 48, borderRadius: 10, border: "1.5px solid #001E62", background: "white", color: "#001E62", fontWeight: 700, fontSize: 13, padding: "0 12px" };
     return (
-      <div key={id} style={ { order: orden, opacity: oculto ? 0.6 : 1 } }>
+      <div key={id} className="min-w-0" style={ { order: orden, opacity: oculto ? 0.6 : 1, ...(id === "dinero" ? { gridColumn: "1 / -1" } : {}) } }>
+        <div style={ { display: "flow-root" } } ref={ajustarColumnaDash}>
         {modoOrden && (
           <div className="flex items-center gap-2 flex-wrap mb-2">
             <span className="text-xs font-bold mr-auto" style={ { color: "#5A6680" } }>
@@ -10345,8 +10346,23 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
           </div>
         )}
         <div style={ modoOrden ? { outline: "2px solid #AFC0DC", outlineOffset: 3, borderRadius: 16, marginBottom: 14 } : undefined }>{contenido}</div>
+        </div>
       </div>
     );
+  }
+  // En pantallas anchas el Dashboard va en dos columnas sin huecos: cada tarjeta ocupa
+  // tantas filas finas (8px) de la cuadrícula como mide de alto, y se recalcula si cambia.
+  function ajustarColumnaDash(el) {
+    if (!el || el._mfRo || typeof ResizeObserver === "undefined") return;
+    const fila = el.parentElement;
+    const calcular = () => {
+      const ancha = window.matchMedia && window.matchMedia("(min-width: 1280px)").matches;
+      if (!ancha || !fila.parentElement || fila.parentElement.className.indexOf("xl:grid") < 0) { fila.style.gridRowEnd = ""; return; }
+      fila.style.gridRowEnd = "span " + Math.max(1, Math.ceil(el.getBoundingClientRect().height / 8));
+    };
+    el._mfRo = new ResizeObserver(calcular);
+    el._mfRo.observe(el);
+    calcular();
   }
 
   const convergenciasDelPeriodo = useMemo(
@@ -11715,7 +11731,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
         </button>
       )}
 
-      <div className="flex flex-col">
+      <div className={"flex flex-col" + (modoOrden ? "" : " xl:grid xl:grid-cols-2 xl:gap-x-4 xl:items-start xl:auto-rows-[8px]")}>
       {modoOrden && (
         <div className="sticky top-2 z-30 flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 mb-4 text-sm" style={ { order: -2, background: "#001E62", color: "white", boxShadow: "0 6px 18px rgba(0,30,98,.25)" } }>
           <span><b>Modo ordenar</b><br /><span className="text-xs opacity-90">Mueve o esconde las tarjetas</span></span>
