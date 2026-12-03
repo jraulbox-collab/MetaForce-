@@ -5223,7 +5223,7 @@ function App() {
                 </div>
                 <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, 1))} disabled={periodoDash === periodoActualApp} aria-label="Período siguiente" className="shrink-0" style={ { width: 30, height: 36, color: "#fff", background: "transparent", border: 0, fontSize: 20, opacity: periodoDash === periodoActualApp ? 0.3 : 1 } }>›</button>
               </div>
-              <button type="button" onClick={() => setModoOrdenDash((v) => !v)} aria-pressed={modoOrdenDash} aria-label="Ordenar tarjetas" className="w-full flex items-center justify-center gap-1.5 rounded-xl text-sm font-bold mt-2" style={ { height: 38, border: "1.5px solid rgba(255,255,255,.45)", color: modoOrdenDash ? "#001E62" : "#fff", background: modoOrdenDash ? "#fff" : "transparent" } }>{modoOrdenDash ? "\u2713 Listo" : "\u2195 Ordenar tarjetas"}</button>
+              <button type="button" onClick={() => setModoOrdenDash((v) => !v)} aria-pressed={modoOrdenDash} aria-label="Ordenar tarjetas" className="w-full flex items-center justify-center gap-1 text-xs font-semibold mt-1" style={ { height: 28, border: 0, borderRadius: 8, color: modoOrdenDash ? "#001E62" : "#A9B8D6", background: modoOrdenDash ? "#fff" : "transparent" } }>{modoOrdenDash ? "\u2713 Listo" : "\u2195 Ordenar"}</button>
               {periodoDash !== periodoActualApp && (
                 <button type="button" onClick={() => setPeriodoDash(periodoActualApp)} className="w-full text-xs font-bold mt-1.5" style={ { color: "#FFD27A", background: "transparent", border: 0, minHeight: 28 } }>↩ Volver al mes actual</button>
               )}
@@ -20341,6 +20341,28 @@ function SelectorNuevoModal({ onClose, onHogar, onConvergencia, barriosRecorrido
           <button onClick={onClose} className="text-sm" style={ { color: "#5A6680" } }>✕</button>
         </div>
         <div className="flex flex-col gap-2">
+          <button
+            onClick={onHogar}
+            className="text-left px-4 py-3 rounded-md border flex items-center gap-3 hover:opacity-80"
+            style={ { borderColor: "#DFE5EF" } }
+          >
+            <span className="text-xl" aria-hidden="true">🏠</span>
+            <span>
+              <span className="block text-sm font-semibold">Cliente de hogar</span>
+              <span className="block text-xs" style={ { color: "#5A6680" } }>Registro completo con facturación y seguimiento</span>
+            </span>
+          </button>
+          <button
+            onClick={onConvergencia}
+            className="text-left px-4 py-3 rounded-md border flex items-center gap-3 hover:opacity-80"
+            style={ { borderColor: "#DFE5EF" } }
+          >
+            <span className="text-xl" aria-hidden="true">🔗</span>
+            <span>
+              <span className="block text-sm font-semibold">Cliente Móvil</span>
+              <span className="block text-xs" style={ { color: "#5A6680" } }>Plan Pospago, Convergencia o FULL TIGO</span>
+            </span>
+          </button>
           {(barriosRecorrido || []).map((v, i) => (
             <button
               key={v.id}
@@ -20364,28 +20386,6 @@ function SelectorNuevoModal({ onClose, onHogar, onConvergencia, barriosRecorrido
             <span>
               <span className="block text-sm font-semibold">{(barriosRecorrido || []).length ? "Prospecto en otro barrio" : "Prospecto"}</span>
               <span className="block text-xs" style={ { color: "#5A6680" } }>Escoges el barrio y lo anotas</span>
-            </span>
-          </button>
-          <button
-            onClick={onHogar}
-            className="text-left px-4 py-3 rounded-md border flex items-center gap-3 hover:opacity-80"
-            style={ { borderColor: "#DFE5EF" } }
-          >
-            <span className="text-xl" aria-hidden="true">🏠</span>
-            <span>
-              <span className="block text-sm font-semibold">Cliente de hogar</span>
-              <span className="block text-xs" style={ { color: "#5A6680" } }>Registro completo con facturación y seguimiento</span>
-            </span>
-          </button>
-          <button
-            onClick={onConvergencia}
-            className="text-left px-4 py-3 rounded-md border flex items-center gap-3 hover:opacity-80"
-            style={ { borderColor: "#DFE5EF" } }
-          >
-            <span className="text-xl" aria-hidden="true">🔗</span>
-            <span>
-              <span className="block text-sm font-semibold">Cliente Móvil</span>
-              <span className="block text-xs" style={ { color: "#5A6680" } }>Plan Pospago, Convergencia o FULL TIGO</span>
             </span>
           </button>
         </div>
