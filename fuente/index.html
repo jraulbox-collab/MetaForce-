@@ -3425,6 +3425,8 @@ function App() {
   const [mostrarMasMenu, setMostrarMasMenu] = useState(false);
   const [historial, setHistorial] = useState([]);
   const [metas, setMetas] = useState({});
+  // Día límite de cobro por período (editable en la herramienta de cobros): se sincroniza en cada render, antes que los hijos.
+  DIAS_LIMITE_POR_PERIODO = Object.keys(metas || {}).reduce((acc, k) => { const d = metas[k] && Number(metas[k].diaLimite); if (d >= 1 && d <= 31) acc[k] = d; return acc; }, {});
   const [metasLoaded, setMetasLoaded] = useState(false);
   const [umbralProrrateo, setUmbralProrrateo] = useState(25);
   const [umbralProrrateoLoaded, setUmbralProrrateoLoaded] = useState(false);
@@ -3933,6 +3935,7 @@ function App() {
         clientes: "Meta de clientes",
         clientesHogar: "Meta de clientes hogar",
         clientesMovil: "Meta de clientes móvil",
+        diaLimite: "Día límite de cobro",
       };
       registrarCambio({
         entidad: "meta",
@@ -10144,6 +10147,9 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
   // Período con la ventana de rescate abierta ahora mismo (la más próxima que no ha
   // vencido). La usan tanto el uno-por-uno como el bloque de rescate del Dashboard,
   // para que siempre coincidan en a qué ciclo le están dando seguimiento.
+  const diasLimiteClave = [-1, -2].map((d) => { const m = metas && metas[sumarMesClave(periodoActual, d)]; return m && m.diaLimite ? m.diaLimite : ""; }).join(",");
+  const [editandoDia, setEditandoDia] = useState(false);
+  const [diaTmp, setDiaTmp] = useState("");
   const periodoRescateActivo = useMemo(() => {
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
@@ -10153,7 +10159,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
       .filter((x) => x.limite && x.limite >= hoy)
       .sort((a, b) => a.limite - b.limite)[0];
     return candidato ? candidato.p : null;
-  }, [periodoActual]);
+  }, [periodoActual, diasLimiteClave]);
   const [rescateAbierto, setRescateAbierto] = useState(() => (memoriaCobros.retorno ? !!memoriaCobros.rescateAbierto : false));
   const [tarjetaComAbierta, setTarjetaComAbierta] = useState(true); // la tarjeta de comisión siempre abierta (también cuando la herramienta va dentro del Dashboard)
   if (vista !== "cobros") memoriaCobros.tarjetaComAbierta = tarjetaComAbierta;
@@ -10763,7 +10769,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
     return Math.round((limite - hoy) / 86400000);
-  }, [periodoRescateActivo]);
+  }, [periodoRescateActivo, diasLimiteClave]);
   // Qué cambió exactamente con la selección actual: si cruzaste de tramo de base, y
   // (en el esquema nuevo) si activaste o desactivaste el acelerador.
   const rescateCruceTramo =
@@ -11452,6 +11458,27 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
                   return (
                     <div className="text-xs mb-1.5" style={ { color: urgB ? "#B45309" : "#5A6680", fontWeight: urgB ? 700 : 600 } }>
                       ⏳ {dB}{vencB ? ` (vence ${vencB})` : ""} · {nPendB} pendiente{nPendB === 1 ? "" : "s"}{hastaB !== null ? <span> · hasta <b className="font-mono">{fmtMonto(hastaB)}</b></span> : null}
+                      <button type="button" onClick={() => { setDiaTmp(String(diaLimitePrimeraFactura(periodoRescateActivo))); setEditandoDia((v) => !v); }} aria-label="Cambiar el día límite de cobro" title="Cambiar el día límite" className="inline-flex items-center justify-center rounded-full align-middle" style={ { width: 28, height: 28, marginLeft: 6, background: "#E3EDFA", color: "#0072CE", border: 0, fontSize: 14 } }>✎</button>
+                    </div>
+                  );
+                })()}
+                {editandoDia && periodoRescateActivo && (() => {
+                  const mesLim = sumarMesClave(periodoRescateActivo, 2);
+                  const [yL, mL] = mesLim.split("-").map(Number);
+                  const maxD = new Date(yL, mL, 0).getDate();
+                  const dNum = Number(diaTmp);
+                  const valido = Number.isInteger(dNum) && dNum >= 1 && dNum <= maxD;
+                  const guardar = () => { if (!valido) return; onActualizarMeta(periodoRescateActivo, "diaLimite", dNum); setEditandoDia(false); };
+                  return (
+                    <div className="rounded-xl mb-2 p-3" style={ { background: "#E3EDFA", border: "1px solid #AFC0DC" } }>
+                      <div className="text-xs font-bold mb-2" style={ { color: "#001E62" } }>Ventas de {mesLabel(periodoRescateActivo).split(" ")[0].toLowerCase()} · cobrar hasta el día</div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <input type="number" inputMode="numeric" min="1" max={maxD} value={diaTmp} onChange={(e) => setDiaTmp(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") guardar(); }} aria-label="Día límite de cobro" className="rounded-lg text-center font-bold" style={ { width: 72, height: 44, border: "1px solid #AFC0DC", color: "#001E62", background: "#fff", fontSize: 18 } } />
+                        <span className="text-sm font-semibold" style={ { color: "#001E62" } }>de {mesLabel(mesLim).split(" ")[0].toLowerCase()}</span>
+                        <button type="button" onClick={guardar} disabled={!valido} className="rounded-lg text-sm font-bold px-4" style={ { height: 44, background: "#001E62", color: "#fff", border: 0, opacity: valido ? 1 : 0.4 } }>✓ Guardar</button>
+                        <button type="button" onClick={() => setEditandoDia(false)} className="rounded-lg text-sm font-bold px-3" style={ { height: 44, background: "transparent", color: "#5A6680", border: 0 } }>Cancelar</button>
+                      </div>
+                      {!valido && diaTmp !== "" && <div className="text-xs mt-1.5" style={ { color: "#B45309" } }>Escribe un día entre 1 y {maxD}</div>}
                     </div>
                   );
                 })()}
