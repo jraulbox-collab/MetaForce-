@@ -1248,7 +1248,7 @@ Si tiene problemas para pagar, dígame y con gusto le ayudo.`;
 const HITOS_MOVIL = [
   { key: "m1", tag: "1 · Bienvenida", label: "Explicar cómo será su factura", color: "#0072CE", bg: "#E3EDFA", fecha: "m1", texto: textoMovil1 },
   { key: "m2", tag: "2 · Factura lista", label: "Ya se generó su 1ra factura", color: "#B45309", bg: "#FFF3DC", fecha: "m2", texto: textoMovil2 },
-  { key: "m3", tag: "3 · Recordatorio", label: "Faltan pocos días para su fecha de pago", color: "#B91C1C", bg: "#FDECEC", fecha: "m3", texto: textoMovil3 },
+  { key: "m3", tag: "3 · Recordatorio", label: "Faltan pocos días para su fecha de pago", color: "#B45309", bg: "#FFF3DC", fecha: "m3", texto: textoMovil3 },
 ];
 // Un recordatorio por cliente: el último que ya toca y todavía no se marcó como enviado
 // (si ya le tocaba el 2, el 1 pierde sentido). Solo clientes del esquema nuevo que aún no
@@ -5526,7 +5526,7 @@ function App() {
       {!!avisoGuardado && (
         <div
           className="fixed left-0 right-0 top-0 flex items-center justify-center gap-2 text-white font-bold text-center"
-          style={ { zIndex: 60, background: "#B91C1C", fontSize: 14, padding: "calc(8px + env(safe-area-inset-top)) 12px 8px", lineHeight: 1.3 } }
+          style={ { zIndex: 60, background: "#001E62", color: "#FFD100", fontSize: 14, padding: "calc(8px + env(safe-area-inset-top)) 12px 8px", lineHeight: 1.3 } }
           role="alert"
         >
           <span aria-hidden="true">⚠️</span>
@@ -5828,9 +5828,8 @@ function App() {
               { ico: "🔧", t: "Instalación", n: nInstal, sub: "mensajes de instalación por enviar", k: "instalacion" },
             ];
             return (
-              <div className="bg-white rounded-xl border mb-3 overflow-hidden" style={ { borderColor: "#DFE5EF" } }>
+              <TarjetaA icono="📅" titulo="Hoy" sub={total > 0 ? "Mensajes por enviar" : null} sinRelleno>
                 <div className="px-4 pt-3 pb-2">
-                  <div className="text-xs font-semibold" style={ { color: "#5A6680" } }>📅 Hoy</div>
                   <div className="font-extrabold" style={ { color: "#001E62", fontSize: 26, lineHeight: 1.15 } }>
                     {total > 0 ? <React.Fragment>{total} <span style={ { fontSize: 14 } }>{total === 1 ? "mensaje por enviar" : "mensajes por enviar"}</span></React.Fragment> : "✓ Todo al día"}
                   </div>
@@ -5848,7 +5847,7 @@ function App() {
                     </button>
                   </div>
                 )}
-              </div>
+              </TarjetaA>
             );
           })()}
           {conteoMsj && conteoMsj.total > 0 && [conteoMsj.nCobros, conteoMsj.nVentas, conteoMsj.nInstal].filter((n) => n > 0).length > 1 && (
@@ -7367,6 +7366,10 @@ function TarjetaA({ icono, titulo, sub, subAviso, accion, urgente, onClick, chil
     </section>
   );
 }
+// TarjetaA solo cuando "activo"; si no, un div simple (para secciones que a veces van sueltas).
+function EnvolverSeccion({ activo, icono, titulo, sub, children }) {
+  return activo ? <TarjetaA icono={icono} titulo={titulo} sub={sub}>{children}</TarjetaA> : <div>{children}</div>;
+}
 function TarjetaCabecera({ icono, titulo, sub, onClick }) {
   return (
     <button type="button" onClick={onClick} className="flex items-center gap-3 w-full text-left mb-3" style={ { background: "none", border: 0, padding: 0 } }>
@@ -8299,7 +8302,7 @@ function BarriosPantalla({ clientes, clientesMovil, onVolver, onVerCliente, ajus
   return (
     <div className="max-w-2xl">
       <button onClick={onVolver} className="text-xs font-medium mb-4" style={ { color: "#0072CE" } }>{volverLabel || "← Volver al Dashboard"}</button>
-      <h1 className="text-2xl font-semibold mb-1">🏘️ Barrios</h1>
+      <h1 className="text-xl font-extrabold mb-1">🏘️ Barrios</h1>
       {resumen && <p className="text-sm font-bold mb-3" style={ { color: "#5A6680" } }>{resumen}</p>}
       {!datos && !error && <div className="rounded-xl border bg-white p-4 text-sm" style={ { borderColor: "#DFE5EF", color: "#5A6680" } }>Cargando la lista de barrios…</div>}
       {error && <div className="rounded-xl border bg-white p-4 text-sm" style={ { borderColor: "#DFE5EF", color: "#B45309" } }>⚠ No se pudo cargar la lista de barrios. Revisa tu conexión e inténtalo de nuevo.</div>}
@@ -8861,8 +8864,7 @@ function BloqueInstalacionHoy({ lista, onEnviarUno, onMarcar, onPosponer, limite
   const visibles = typeof limite === "number" ? ordenada.slice(0, limite) : ordenada;
   const restantes = ordenada.length - visibles.length;
   return (
-    <div className="mb-2">
-      <div className="text-[13px] font-extrabold uppercase mt-4 mb-2 mx-0.5" style={ { color: "#001E62", letterSpacing: ".04em" } }>🔧 Instalación ({ordenada.length})</div>
+    <EnvolverSeccion activo={true} icono="🔧" titulo="Instalación" sub={ordenada.length + " por enviar"}>
       {visibles.map((c) => {
         const esPromo = !instalacionPorAvisar(c);
         const f = esPromo ? c.fechaInstalacion : c.instalacionProgramada;
@@ -8876,7 +8878,7 @@ function BloqueInstalacionHoy({ lista, onEnviarUno, onMarcar, onPosponer, limite
             <div role="button" tabIndex={0} onClick={() => setAbierta(abre ? null : c.id)} aria-expanded={abre} className="flex items-center gap-2.5 cursor-pointer" style={ { minHeight: 60, padding: "8px 8px 8px 12px" } }>
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-sm truncate" style={ { color: "#001E62" } }>{tituloEs(c.nombre || "")}</div>
-                <div className="text-xs mt-0.5 truncate" style={ { color: "#5A6680" } }>{etiq} · <span style={ { fontWeight: 700, color: vencida || f === hoy ? "#9B1C1C" : "#9A4A06" } }>{cuando}</span></div>
+                <div className="text-xs mt-0.5 truncate" style={ { color: "#5A6680" } }>{etiq} · <span style={ { fontWeight: 700, color: vencida || f === hoy ? "#B45309" : "#9A4A06" } }>{cuando}</span></div>
               </div>
               <button
                 type="button"
@@ -8926,7 +8928,7 @@ function BloqueInstalacionHoy({ lista, onEnviarUno, onMarcar, onPosponer, limite
           {modoResumen ? `Ver los ${ordenada.length} de Instalación ›` : `Ver ${Math.min(10, restantes)} más · quedan ${restantes}`}
         </button>
       )}
-    </div>
+    </EnvolverSeccion>
   );
 }
 
@@ -9725,7 +9727,7 @@ function FormReferido({ existe, onGuardar, onGuardarVarios, onCancelar }) {
           )}
         </>
       )}
-      {err && <div className="text-xs font-bold mt-2" style={ { color: "#B42318" } }>⚠️ {err}</div>}
+      {err && <div className="text-xs font-bold mt-2" style={ { color: "#B45309" } }>⚠️ {err}</div>}
       <div className="flex gap-2 mt-3">
         <button type="button" onClick={modo === "uno" ? guardar : guardarVarios} className="flex-1 text-sm font-extrabold rounded-lg text-white" style={ { height: 40, background: "#001E62" } }>{modo === "uno" ? "Guardar" : `Guardar${leido && leido.validos.length ? " " + leido.validos.length : ""}`}</button>
         <button type="button" onClick={onCancelar} className="text-sm font-bold rounded-lg px-4" style={ { height: 40, background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } }>Cancelar</button>
@@ -9950,7 +9952,7 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
   );
   const totalRefs = datos.referidos.guardados;
   return (
-    <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden mb-4">
+    <div className="mf-tarj bg-white overflow-hidden" style={ { marginBottom: 16 } }>
       {false && !cola && !sinCabecera && <button
         type="button"
         onClick={() => setAgregando(true)}
@@ -9975,7 +9977,10 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
         </div>
       )}
       {sinCabecera && pendF2.length + abiertosF.length > 0 && (
-        <div className="px-4 pt-3 pb-1 text-[13px] font-extrabold uppercase" style={ { color: "#001E62", letterSpacing: ".04em" } }>💬 Ventas ({pendF2.length})</div>
+        <div className="flex items-center gap-2.5" style={ { background: "#E3EDFA", borderBottom: "1px solid #C9DAF2", padding: "10px 14px", minHeight: 52 } }>
+          <span className="flex items-center justify-center shrink-0" style={ { width: 32, height: 32, borderRadius: 10, background: "#fff", fontSize: 17 } } aria-hidden="true">💬</span>
+          <span className="min-w-0 flex-1"><span className="block font-extrabold" style={ { color: "#001E62", fontSize: 15, lineHeight: 1.2 } }>Ventas</span><span className="block text-xs" style={ { color: "#5A6680" } }>{pendF2.length} por enviar</span></span>
+        </div>
       )}
       {!sinCabecera && (
       <div className="px-4 py-3 border-b" style={ { borderColor: "#EEF1F6" } }>
@@ -10068,7 +10073,7 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ f.esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{f.esMovil ? "Móvil" : "Hogar"}</span>
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ f.esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{f.esMovil ? "📱 Móvil" : "🏠 Hogar"}</span>
                   <span className="font-bold text-sm truncate" style={ { color: "#001E62" } }>{nombreFila}</span>
                   
                 </div>
@@ -10176,7 +10181,7 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
             <div role="button" tabIndex={0} aria-expanded={abierto} onClick={() => setGruposAbiertos((prev) => { const nx = new Set(prev); if (nx.has(cid)) nx.delete(cid); else nx.add(cid); return nx; })} className="flex items-center gap-2.5 cursor-pointer" style={ { minHeight: 60, padding: "8px 12px" } }>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ x.f.esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{x.f.esMovil ? "Móvil" : "Hogar"}</span>
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ x.f.esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{x.f.esMovil ? "📱 Móvil" : "🏠 Hogar"}</span>
                   <span className="font-bold text-sm truncate" style={ { color: "#001E62" } }>{tituloEs(x.f.cliente.nombre || "")}</span>
                   <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded flex-shrink-0" style={ { background: "#FFFFFF", color: "#5A6680", border: "1.5px solid #9AA5BD" } }>{g.length} contactos</span>
                 </div>
@@ -11443,7 +11448,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
             )}
           </div>
           <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs font-bold" style={ { color: "#5A6680" } }>
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={ movil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#fff" } }>{movil ? "Móvil" : "Hogar"}</span>
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={ movil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#fff" } }>{movil ? "📱 Móvil" : "🏠 Hogar"}</span>
             {plan && <span>{plan}</span>}
             {vence && <span style={ { color: vence.c } }>{vence.t}</span>}
             {chipsCliente(c)}
@@ -11713,7 +11718,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
                             <div className="flex-1 min-w-0">
                               <div className="font-bold truncate" style={ { color: "#0B4A99", fontSize: 14 } }>{tituloEs(c.nombre || "")}</div>
                               <div className="text-xs font-bold" style={ { color: "#001E62" } }>
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded mr-2" style={ mov ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#fff" } }>{mov ? "Móvil" : "Hogar"}</span>
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded mr-2" style={ mov ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#fff" } }>{mov ? "📱 Móvil" : "🏠 Hogar"}</span>
                                 {c.f1_saldoPendiente ? "Pago parcial" : "Pagada"}
                               </div>
                             </div>
@@ -13547,7 +13552,7 @@ function AlertasTab({ alertasHoy: alertasHogar, alertasMovil, onMarcarMovil, onP
                       const t = TIPOS_ALERTA.find((x) => x.type === it.tipo);
                       return (
                         <div key={it.cliente.id + "-" + it.tipo + "-" + k} className="flex items-center gap-2 mt-1 min-w-0">
-                          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ it.esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{it.esMovil ? "Móvil" : "Hogar"}</span>
+                          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ it.esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{it.esMovil ? "📱 Móvil" : "🏠 Hogar"}</span>
                           <span className="text-sm font-semibold truncate" style={ { color: "#001E62", minWidth: 0 } }>{it.cliente.nombre}</span>
                           <span className="text-sm flex-shrink-0" style={ { color: "#3D4A66" } }>· {t ? t.corto : ""}</span>
                         </div>
@@ -13655,10 +13660,7 @@ function AlertasTab({ alertasHoy: alertasHogar, alertasMovil, onMarcarMovil, onP
           <p className="text-sm" style={ { color: "#5A6680" } }>No hay recordatorios que coincidan con la búsqueda o el filtro.</p>
         </div>
       ) : (
-        <div>
-          {modoResumen && (
-            <div className="text-[13px] font-extrabold uppercase mt-4 mb-2 mx-0.5" style={ { color: "#001E62", letterSpacing: ".04em" } }>💵 Cobros ({ordenFlat.length})</div>
-          )}
+        <EnvolverSeccion activo={modoResumen} icono="💵" titulo="Cobros" sub={ordenFlat.length + " por enviar"}>
           <div className="flex flex-col gap-4">
             {gruposConDatos.map((grupo) => (
               <div key={grupo.type}>
@@ -13687,14 +13689,14 @@ function AlertasTab({ alertasHoy: alertasHogar, alertasMovil, onMarcarMovil, onP
                         >
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{esMovil ? "Móvil" : "Hogar"}</span>
+                              <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{esMovil ? "📱 Móvil" : "🏠 Hogar"}</span>
                               <span className="font-bold text-sm truncate" style={ { color: "#001E62" } }>{tituloEs(cliente.nombre || "")}</span>
                               {((esMovil && !milestone.n) || milestone.n === 1)
                                 ? <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded flex-shrink-0" style={ { background: "#001E62", color: "#FFFFFF", border: "1.5px solid #001E62" } }>1ª factura</span>
                                 : milestone.n ? <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded flex-shrink-0" style={ { background: "#FFFFFF", color: "#5A6680", border: "1.5px solid #9AA5BD" } }>{milestone.n}ª factura</span> : null}
                             </div>
                             <div className="text-xs mt-0.5" style={ { color: "#5A6680", lineHeight: 1.35 } }>
-                              {esMovil ? milestone.tag : `${milestone.tag} ${milestone.label}`} · <span style={ { fontWeight: 700, color: atrasada || dias === 0 ? "#9B1C1C" : "#9A4A06" } }>{atrasada ? "⚠ " : dias === 0 ? "📅 " : ""}{diasTexto(milestone.triggerDate)}</span>
+                              {esMovil ? milestone.tag : `${milestone.tag} ${milestone.label}`} · <span style={ { fontWeight: 700, color: atrasada || dias === 0 ? "#B45309" : "#9A4A06" } }>{atrasada ? "⚠ " : dias === 0 ? "📅 " : ""}{diasTexto(milestone.triggerDate)}</span>
                             </div>
                           </div>
                           {!aperturaISO && <a
@@ -13855,7 +13857,7 @@ function AlertasTab({ alertasHoy: alertasHogar, alertasMovil, onMarcarMovil, onP
               {modoResumen ? `Ver los ${ordenFlat.length} de Cobros ›` : `Ver ${Math.min(10, restantes)} más · quedan ${restantes}`}
             </button>
           )}
-        </div>
+        </EnvolverSeccion>
       )}
     </div>
   );
@@ -14155,7 +14157,7 @@ function BusquedaGlobalClientes({ items, tipos, onHogar, onMovil, onProspecto, o
               <span className="flex items-center gap-1.5">
                 <span className="shrink-0 text-xs font-bold rounded-full px-2" style={ { background: marca[f.tipo].bg, color: marca[f.tipo].fg } }>{marca[f.tipo].t}</span>
                 <span className="text-sm font-bold truncate" style={ { color: "#001E62" } }>{f.nombre}</span>
-                {f.excluido && <span className="shrink-0 text-xs font-bold rounded-full px-2" style={ { background: "#FDE8E8", color: "#B42318" } }>Cancelado</span>}
+                {f.excluido && <span className="shrink-0 text-xs font-bold rounded-full px-2" style={ { background: "#FFF3DC", color: "#B45309" } }>Cancelado</span>}
               </span>
               {f.sub && <span className="block text-xs mt-0.5" style={ { color: "#5A6680" } }>{f.sub}</span>}
               {f.razon && <span className="block text-xs mt-0.5" style={ { color: "#0B4A99", whiteSpace: "normal" } }>{f.razonDirecta ? f.razon : "Coincide en " + f.razon}</span>}
@@ -14442,7 +14444,7 @@ function ClientesTab({ movilesEliminados, clientes, clientesCompletos, prospecto
             {c.instalacionProgramada && (
               <span
                 className="text-xs font-medium leading-tight"
-                style={ { color: c.instalacionProgramada < fechaLocalISO(new Date()) ? "#B91C1C" : "#001E62" } }
+                style={ { color: c.instalacionProgramada < fechaLocalISO(new Date()) ? "#B45309" : "#001E62" } }
               >
                 {c.instalacionProgramada < fechaLocalISO(new Date()) ? "Venció · " : ""}
                 <span className="whitespace-nowrap">{fmtFechaDia(c.instalacionProgramada)}</span>
@@ -14837,7 +14839,7 @@ function ClientesTab({ movilesEliminados, clientes, clientesCompletos, prospecto
         )}
       </div>
       <div className="hidden md:flex items-center justify-between mb-1 flex-wrap gap-2">
-        <h1 className="text-2xl font-semibold">Clientes</h1>
+        <h1 className="text-xl font-extrabold">Clientes</h1>
         <div className="flex items-center gap-2 relative">
           <button
             type="button"
@@ -15954,7 +15956,7 @@ function BloqueInstalacionProgramada({ cliente, onGuardarOrden, onCopiarMensaje,
         <h2 className="text-sm font-semibold" style={ { color: "#001E62" } }>Instalación</h2>
         <span
           className="text-xs font-medium px-2.5 py-0.5 rounded-full whitespace-nowrap"
-          style={ vencida ? { color: "#B91C1C", background: "#FDECEC" } : { color: "#B45309", background: "#FFF3DC" } }
+          style={ vencida ? { color: "#B45309", background: "#FFF3DC" } : { color: "#B45309", background: "#FFF3DC" } }
         >
           {vencida ? "Vencida, sin confirmar" : franjaPasada ? "⏰ ¿Se instaló?" : "Pendiente de instalación"}
         </span>
@@ -16834,7 +16836,7 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
     <div className="max-w-2xl xl:max-w-none">
       <button type="button" onClick={onVolver} className="text-xs font-medium mb-4" style={ { color: "#0072CE" } }>{volverLabel || "← Volver a Clientes"}</button>
       <div className="flex items-center justify-between gap-2 mb-1">
-        <h1 className="text-2xl font-semibold break-words min-w-0">{c.nombre}</h1>
+        <h1 className="text-xl font-extrabold break-words min-w-0">{c.nombre}</h1>
         <div className="flex items-center gap-1.5 shrink-0">
           <button type="button" onClick={() => onEditarForm(c)} className="text-sm font-medium px-4 py-2 rounded-md border" style={ { borderColor: "#DFE5EF", color: "#374151" } }>Editar cliente</button>
           <button type="button" onClick={() => setMenu(!menu)} aria-label="Más acciones" aria-expanded={menu} className="text-base font-bold rounded-md border" style={ { borderColor: "#DFE5EF", color: "#374151", background: "white", width: 40, height: 38 } }>⋯</button>
@@ -18584,14 +18586,14 @@ function PrecierreTab({ clientes, convergencias, estado, setEstado, onIrNuevo, o
         />
       ) : (
       <React.Fragment>
-      <h1 className="text-2xl font-semibold mb-1">Validar precierre</h1>
+      <h1 className="text-xl font-extrabold mb-1">Validar precierre</h1>
       <p className="text-sm mb-4" style={ { color: "#5A6680" } }>
         Pega el precierre que te envió Tigo, con el encabezado y todas las columnas. También sirve una lista de suscriptores.
       </p>
 
       {editando ? (
         <div className="mb-4">
-          <div className="bg-white rounded-xl border p-4 flex flex-col gap-3 mb-3" style={ { borderColor: "#DFE5EF" } }>
+          <div className="mf-tarj bg-white p-4 flex flex-col gap-3 mb-3">
           <label className="text-xs font-semibold block" style={ { color: "#5A6680" } }>
             Rango de instalación del precierre
           </label>
@@ -18790,7 +18792,7 @@ function ResultadoPrecierre({ resultado, onIrNuevo, onAbrirCliente, onCambiarFec
   return (
     <div className="flex flex-col gap-3">
       {/* Resumen: barra de proporciones */}
-      <div className="bg-white rounded-xl border p-4" style={ { borderColor: "#DFE5EF" } }>
+      <div className="mf-tarj bg-white p-4">
         <div className="flex items-baseline justify-between gap-2 mb-2">
           <span className="text-sm font-semibold" style={ { color: pendientes === 0 ? "#001E62" : "#374151" } }>
             {pendientes === 0
@@ -18842,7 +18844,7 @@ function ResultadoPrecierre({ resultado, onIrNuevo, onAbrirCliente, onCambiarFec
       </div>
 
       {/* Lista del grupo elegido */}
-      <div className="bg-white rounded-xl border overflow-hidden" style={ { borderColor: "#DFE5EF" } }>
+      <div className="mf-tarj bg-white overflow-hidden">
         <div className="flex items-start justify-between gap-2 px-4 pt-3.5 pb-3">
           <div>
             <div className="font-extrabold" style={ { color: "#001E62", fontSize: 15 } }>{g.label} ({conteos[g.key]})</div>
@@ -19499,7 +19501,7 @@ function VerificarOrdenes({ clientes, convergencias, verif, setVerif, onAgregar,
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold mb-1">Verificar órdenes</h1>
+      <h1 className="text-xl font-extrabold mb-1">Verificar órdenes</h1>
       <p className="text-sm mb-4" style={{ color: "#5A6680" }}>
         Pega las órdenes de la herramienta de Tigo, desde la PC (filas con todas las columnas) o desde el celular (tal como salen). Se comparan por nombre con tus clientes.
       </p>
@@ -19945,7 +19947,7 @@ function FormularioCliente({ form, setForm, onSubmit, editing, editingId, onCanc
   return (
     <div className="max-w-2xl">
       <div className="flex items-center gap-2 mb-1">
-        <h1 className="text-2xl font-semibold">{editing ? "Editar cliente" : "Nuevo cliente"}</h1>
+        <h1 className="text-xl font-extrabold">{editing ? "Editar cliente" : "Nuevo cliente"}</h1>
         <button
           type="button"
           onClick={() => setInfoAbierta((v) => !v)}
@@ -20408,7 +20410,7 @@ function BuscadorClientesModal({ clientes, convergencias, onElegir, onClose }) {
           ) : (
             resultados.map((r) => (
               <button key={(r.movil ? "m" : "h") + r.id} type="button" onClick={() => onElegir(r)} className="w-full text-left flex items-center gap-3 px-2 py-2.5 rounded-xl" style={ { background: "transparent", border: 0, borderBottom: "1px solid #EEF1F7", minHeight: 52 } }>
-                <span className="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded" style={ r.movil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#fff" } }>{r.movil ? "Móvil" : "Hogar"}</span>
+                <span className="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded" style={ r.movil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#fff" } }>{r.movil ? "📱 Móvil" : "🏠 Hogar"}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold truncate">{tituloEs(r.nombre || "")}</span>
                   {r.sub && <span className="block text-xs truncate" style={ { color: "#5A6680" } }>{r.sub}</span>}
