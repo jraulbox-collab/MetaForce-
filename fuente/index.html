@@ -8323,8 +8323,8 @@ function ordenDashboardNormal(cfg) {
   });
   return o;
 }
-// Columna de cada tarjeta en pantallas anchas (0 = izquierda, 1 = derecha). "dinero" va arriba a todo el ancho.
-const COLS_DASHBOARD_BASE = { comision: 0, instalaciones: 0, barrios: 0, prospectos: 0, metas: 1, planes: 1, dia: 1, ventas: 1 };
+// Columna de cada tarjeta en pantallas anchas (0 = izquierda, 1 = derecha).
+const COLS_DASHBOARD_BASE = { comision: 0, instalaciones: 0, barrios: 0, prospectos: 0, dinero: 1, metas: 1, planes: 1, dia: 1, ventas: 1 };
 function colsDashboardNormal(cfg) {
   const c = cfg && cfg.cols && typeof cfg.cols === "object" ? cfg.cols : {};
   const out = {};
@@ -10307,7 +10307,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
   const [arrastrando, setArrastrando] = useState(null);
   const [soltarSobre, setSoltarSobre] = useState(null); // { id, despues } o { col }
   function soltarBloque(idArr, destino) {
-    if (!idArr || idArr === "dinero") return;
+    if (!idArr) return;
     const base = ordenActual.filter((x) => x !== idArr);
     const cols = { ...colsActual };
     if (destino.id) {
@@ -10318,16 +10318,16 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
       cols[idArr] = colsActual[destino.id];
     } else {
       let ult = -1;
-      base.forEach((x, k) => { if (x !== "dinero" && cols[x] === destino.col) ult = k; });
+      base.forEach((x, k) => { if (cols[x] === destino.col) ult = k; });
       base.splice(ult + 1, 0, idArr);
       cols[idArr] = destino.col;
     }
     // El orden de una sola columna (celular) queda: primero la izquierda y luego la derecha.
-    const orden = [...base.filter((x) => x === "dinero"), ...base.filter((x) => x !== "dinero" && cols[x] === 0), ...base.filter((x) => x !== "dinero" && cols[x] === 1)];
+    const orden = [...base.filter((x) => cols[x] === 0), ...base.filter((x) => cols[x] === 1)];
     guardarOrden(orden, ocultosActual, cols);
   }
   function moverBloque(id, dir) {
-    const vis = ordenActual.filter((x) => !ocultosActual.includes(x) && (!pantallaAncha() || (x !== "dinero" && id !== "dinero" && colsActual[x] === colsActual[id]) || x === id));
+    const vis = ordenActual.filter((x) => !ocultosActual.includes(x) && (!pantallaAncha() || colsActual[x] === colsActual[id] || x === id));
     const p = vis.indexOf(id);
     const otro = vis[p + dir];
     if (p < 0 || !otro) return;
@@ -10354,9 +10354,9 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
     const oculto = ocultosActual.includes(id);
     if (oculto && !modoOrden) return null;
     const ancha = pantallaAncha();
-    const vis = ordenActual.filter((x) => !ocultosActual.includes(x) && (!ancha || (x !== "dinero" && id !== "dinero" && colsActual[x] === colsActual[id]) || x === id));
+    const vis = ordenActual.filter((x) => !ocultosActual.includes(x) && (!ancha || colsActual[x] === colsActual[id] || x === id));
     const pos = vis.indexOf(id);
-    const puedeArrastrar = modoOrden && id !== "dinero";
+    const puedeArrastrar = modoOrden;
     const sobre = soltarSobre && soltarSobre.id === id ? soltarSobre : null;
     const orden = oculto ? 1000 + ordenActual.indexOf(id) : ordenActual.indexOf(id);
     const btn = { height: 44, minWidth: 48, borderRadius: 10, border: "1.5px solid #001E62", background: "white", color: "#001E62", fontWeight: 700, fontSize: 13, padding: "0 12px" };
@@ -10364,7 +10364,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
       <div
         key={id}
         className="min-w-0"
-        style={ { order: orden, opacity: arrastrando === id ? 0.35 : oculto ? 0.6 : 1, gridColumn: id === "dinero" ? "1 / -1" : String((colsActual[id] || 0) + 1), ...(sobre ? { boxShadow: sobre.despues ? "0 5px 0 0 #0072CE" : "0 -5px 0 0 #0072CE" } : {}) } }
+        style={ { order: orden, opacity: arrastrando === id ? 0.35 : oculto ? 0.6 : 1, gridColumn: String((colsActual[id] || 0) + 1), ...(sobre ? { boxShadow: sobre.despues ? "0 5px 0 0 #0072CE" : "0 -5px 0 0 #0072CE" } : {}) } }
         onDragOver={puedeArrastrar && arrastrando ? (e) => {
           e.preventDefault();
           const r = e.currentTarget.getBoundingClientRect();
@@ -11664,13 +11664,12 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
               type="button"
               onClick={() => setAvisosAbiertos((v) => !v)}
               aria-expanded={avisosAbiertos}
-              className="w-full text-left flex items-center gap-3 px-4 py-3"
-              style={ { background: "#FFD100", color: "#001E62", border: 0, borderBottom: avisosAbiertos ? "1px solid #E0B800" : 0 } }
+              className="w-full text-left flex items-center gap-2 px-3"
+              style={ { background: "#FFD100", color: "#001E62", border: 0, minHeight: 40, borderBottom: avisosAbiertos ? "1px solid #E0B800" : 0 } }
             >
-              <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">🔔</span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold">{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}{hayUrgente && <span style={ { marginLeft: 8 } }>● urgente</span>}</span>
-                {!avisosAbiertos && <span className="block text-xs font-semibold truncate" style={ { color: "#001E62", marginTop: 2 } }>{resumenTxt}</span>}
+              <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">🔔</span>
+              <span className="min-w-0 flex-1 truncate text-sm">
+                <b>{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}</b>{hayUrgente && <b style={ { marginLeft: 6 } }>● urgente</b>}{!avisosAbiertos && <span className="font-semibold"> · {resumenTxt}</span>}
               </span>
               <span className="shrink-0 text-xs font-bold" style={ { color: "#001E62" } }>{avisosAbiertos ? "Cerrar ▲" : "Ver ▼"}</span>
             </button>
