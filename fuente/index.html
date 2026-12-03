@@ -8310,7 +8310,7 @@ function BarriosPantalla({ clientes, clientesMovil, onVolver, onVerCliente, ajus
 }
 
 // Tarjetas del Dashboard que se pueden ordenar. La de comisión nunca se esconde.
-const ORDEN_DASHBOARD_BASE = ["dinero", "comision", "metas", "instalaciones", "planes", "barrios", "prospectos", "dia", "ventas"];
+const ORDEN_DASHBOARD_BASE = ["dinero", "cobro", "comision", "metas", "instalaciones", "planes", "barrios", "prospectos", "dia", "ventas"];
 function ordenDashboardNormal(cfg) {
   const o = cfg && Array.isArray(cfg.orden) ? cfg.orden.filter((id, i, a) => ORDEN_DASHBOARD_BASE.includes(id) && a.indexOf(id) === i) : [];
   // Una tarjeta que todavía no estaba guardada se coloca justo después de la que le
@@ -8324,7 +8324,7 @@ function ordenDashboardNormal(cfg) {
   return o;
 }
 // Columna de cada tarjeta en pantallas anchas (0 = izquierda, 1 = derecha).
-const COLS_DASHBOARD_BASE = { comision: 0, instalaciones: 0, barrios: 0, prospectos: 0, dinero: 1, metas: 1, planes: 1, dia: 1, ventas: 1 };
+const COLS_DASHBOARD_BASE = { comision: 0, cobro: 0, instalaciones: 0, prospectos: 0, dinero: 1, metas: 1, planes: 1, barrios: 1, dia: 1, ventas: 1 };
 function colsDashboardNormal(cfg) {
   const c = cfg && cfg.cols && typeof cfg.cols === "object" ? cfg.cols : {};
   const out = {};
@@ -10143,7 +10143,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
     return candidato ? candidato.p : null;
   }, [periodoActual]);
   const [rescateAbierto, setRescateAbierto] = useState(() => (memoriaCobros.retorno ? !!memoriaCobros.rescateAbierto : false));
-  const [tarjetaComAbierta, setTarjetaComAbierta] = useState(() => (vista === "cobros" ? true : memoriaCobros.retorno ? !!memoriaCobros.tarjetaComAbierta : false));
+  const [tarjetaComAbierta, setTarjetaComAbierta] = useState(true); // la tarjeta de comisión siempre abierta (también cuando la herramienta va dentro del Dashboard)
   if (vista !== "cobros") memoriaCobros.tarjetaComAbierta = tarjetaComAbierta;
   const [barraComAbierta, setBarraComAbierta] = useState(false);
   const [confirmFila, setConfirmFila] = useState(null); // { c, estado: "pagada" | "" }
@@ -11340,7 +11340,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
 
       {/* Sección 1: facturas pendientes que hay que cobrar para que cuenten en la comisión */}
       {(!periodoRescateActivo || rescateCandidatos.length > 0) && (
-      <div className="rounded-xl border mb-4 bg-white" style={ { borderColor: "#DFE5EF", overflow: vista === "cobros" ? "visible" : "hidden" } }>
+      <div className="rounded-xl border mb-4 bg-white" style={ { borderColor: "#DFE5EF", overflow: "visible" } }>
       {(tarjetaComAbierta || !(periodoRescateActivo && comisionConfirmadaHoy.completo)) && (
       <div>
       {!(periodoRescateActivo && rescateCandidatos.length > 0) && (
@@ -11427,7 +11427,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
                 <p className="text-sm font-medium" style={ { color: "#001E62" } }>✓ Todos tus clientes de este ciclo ya pagaron su 1ra factura.</p>
               ) : (
                 <>
-              <div style={ { position: "sticky", top: "calc(56px + env(safe-area-inset-top))", zIndex: 29, background: "#fff", borderBottom: "2px solid #001E62", borderRadius: "0 0 20px 20px", boxShadow: "0 8px 24px rgba(0,30,98,.22)", padding: "10px 16px 10px", margin: "-16px -16px 12px", maxHeight: "65vh", overflowY: "auto" } }>
+              <div style={ { position: "sticky", top: vista === "cobros" ? "calc(56px + env(safe-area-inset-top))" : 0, zIndex: 29, background: "#fff", borderBottom: "2px solid #001E62", borderRadius: "0 0 20px 20px", boxShadow: "0 8px 24px rgba(0,30,98,.22)", padding: "10px 16px 10px", margin: "-16px -16px 12px", maxHeight: "65vh", overflowY: "auto" } }>
                 {(() => {
                   const nPendB = enRiesgoHoy.length;
                   const limB = fechaLimitePrimeraFactura(periodoRescateActivo);
@@ -12049,6 +12049,15 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
         </button>
       </div>
 
+      {onAbrirComision && periodoRescateActivo && rescateCandidatos.length > 0 && bloqueOrd("cobro", "Asegurar comisión", (
+        <div className="rounded-xl border bg-white overflow-hidden" style={ { borderColor: "#DFE5EF" } }>
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5" style={ { background: "#001E62", color: "#fff" } }>
+            <span className="font-bold text-sm">💰 Asegurar comisión</span>
+            <button type="button" onClick={onAbrirComision} className="text-xs font-bold rounded-lg px-3" style={ { minHeight: 32, background: "#fff", color: "#001E62", border: 0 } }>⤢ Pantalla completa</button>
+          </div>
+          <div style={ { maxHeight: "min(72vh, 700px)", overflowY: "auto", padding: 12, background: "#F3F6FB" } }>{vistaCobros}</div>
+        </div>
+      ))}
       {bloqueOrd("comision", "Comisión del ciclo", (
       esNuevo && esActual && comision.completo && vistaComision === "nueva" ? (
         <React.Fragment>
