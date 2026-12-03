@@ -12726,11 +12726,11 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
             <p className="text-sm" style={ { color: "#5A6680" } }>Todavía no hay instalaciones para comparar.</p>
           ) : (
             <>
-              <div className="grid gap-1.5 items-end" style={ { gridTemplateColumns: "repeat(7, 1fr)", height: 104 } }>
+              <div className="grid gap-1.5 items-end" style={ { gridTemplateColumns: "repeat(7, 1fr)", height: 176 } }>
                 {diasSemana.map((d) => (
                   <div key={d.k} className="flex flex-col items-center justify-end h-full gap-1 text-[11px]">
                     <span className="font-bold font-mono" style={ { color: d.mejor ? "#B45309" : "#001E62" } }>{d.n}{d.mejor ? " ★" : ""}</span>
-                    <span className="block w-full rounded-t-md" style={ { height: Math.max(4, (d.n / maxPorDia) * 70) + "%", background: d.mejor ? "#B45309" : "#001E62" } } />
+                    <span className="block w-full rounded-t-md" style={ { height: Math.max(4, (d.n / maxPorDia) * 78) + "%", background: d.mejor ? "#B45309" : "#001E62" } } />
                     <span style={ { color: "#5A6680" } }>{d.l}</span>
                   </div>
                 ))}
