@@ -1809,7 +1809,7 @@ function BotonWaChico({ tel, fondo }) {
       title="WhatsApp"
       onClick={(e) => e.stopPropagation()}
       className="shrink-0 inline-flex items-center justify-center rounded-full"
-      style={ { width: 28, height: 28, background: fondo || "#E3F5EA", color: "#166534" } }
+      style={ { width: 28, height: 28, background: fondo || "#E3EDFA", color: "#001E62" } }
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
@@ -5774,10 +5774,10 @@ function App() {
             const quedan = conteoMsj ? conteoMsj.total : null;
             const saltados = Math.max(0, resumenCadena.total - resumenCadena.env);
             return (
-            <div className="rounded-lg p-4 mb-3" style={ { background: "#E9F7EF", border: "1px solid #BEE8CE", color: "#166534" } }>
+            <div className="rounded-lg p-4 mb-3" style={ { background: "#E3EDFA", border: "1px solid #AFC0DC", color: "#001E62" } }>
               <div className="flex items-center justify-between gap-3">
                 <p className="text-base font-bold">{quedan === 0 ? "🎉 Listo por hoy" : "✅ Envío terminado"}</p>
-                <button type="button" onClick={() => setResumenCadena(null)} className="text-sm font-bold" style={ { color: "#166534", minHeight: 40 } }>Cerrar</button>
+                <button type="button" onClick={() => setResumenCadena(null)} className="text-sm font-bold" style={ { color: "#001E62", minHeight: 40 } }>Cerrar</button>
               </div>
               <div className="text-sm mt-1 flex flex-wrap gap-x-4 gap-y-1">
                 <span>📤 Enviados: <b>{resumenCadena.env}</b></span>
@@ -5785,7 +5785,7 @@ function App() {
                 {quedan !== null && <span>📋 Pendientes ahora: <b>{quedan}</b></span>}
               </div>
               {quedan === 0 && <p className="text-sm mt-1">No te queda ningún mensaje pendiente.</p>}
-              {quedan > 0 && <button type="button" onClick={iniciarCadena} className="w-full mt-3 rounded-xl font-extrabold" style={ { minHeight: 48, background: "#166534", color: "#fff", border: 0, fontSize: 15 } }>▶ Seguir con los que quedan ({quedan})</button>}
+              {quedan > 0 && <button type="button" onClick={iniciarCadena} className="w-full mt-3 rounded-xl font-extrabold" style={ { minHeight: 48, background: "#001E62", color: "#fff", border: 0, fontSize: 15 } }>▶ Seguir con los que quedan ({quedan})</button>}
             </div>
             );
           })()}
@@ -7504,7 +7504,7 @@ function FormBarrioNuevo({ datos, inicial, onGuardar, onCancelar }) {
       {etiqueta("Casas (opcional)")}
       <input type="number" inputMode="numeric" min="0" value={casas} onChange={(e) => setCasas(e.target.value)} className={campo} style={ est } placeholder="Si no sabes, déjalo vacío" />
       <div className="flex gap-2">
-        <button type="button" disabled={!valido} onClick={() => onGuardar({ barrio: nombre.trim(), provincia: prov, distrito: distFinal, corregimiento: corrFinal, hhpp: parseInt(casas, 10) || 0 })} className="text-sm font-bold rounded-md px-4 text-white" style={ { minHeight: 44, background: valido ? "#166534" : "#9CA3AF" } }>Guardar barrio</button>
+        <button type="button" disabled={!valido} onClick={() => onGuardar({ barrio: nombre.trim(), provincia: prov, distrito: distFinal, corregimiento: corrFinal, hhpp: parseInt(casas, 10) || 0 })} className="text-sm font-bold rounded-md px-4 text-white" style={ { minHeight: 44, background: valido ? "#001E62" : "#9CA3AF" } }>Guardar barrio</button>
         <button type="button" onClick={onCancelar} className="text-sm font-bold rounded-md px-4 border" style={ { minHeight: 44, borderColor: "#DFE5EF", color: "#374151", background: "#fff" } }>Cancelar</button>
       </div>
     </div>
@@ -8178,7 +8178,7 @@ function BarriosPantalla({ clientes, clientesMovil, onVolver, onVerCliente, ajus
   const cliente = (c) => (
     <button key={c.id} type="button" onClick={() => onVerCliente(c)} className="w-full text-left flex items-center justify-between gap-2 py-2" style={ { borderTop: "1px solid #EEF2F9", minHeight: 44 } }>
       <span className="font-bold text-sm" style={ { color: "#0B4A99", overflowWrap: "anywhere" } }>{c.nombre}</span>
-      <span className="text-xs font-bold shrink-0" style={ { color: c.cancelado || c.penalizado ? "#5A6680" : c.f1_estado === "pagada" ? "#166534" : "#B45309" } }>
+      <span className="text-xs font-bold shrink-0" style={ { color: c.cancelado || c.penalizado ? "#5A6680" : c.f1_estado === "pagada" ? "#001E62" : "#B45309" } }>
         {c.cancelado ? "✕ Cancelado" : c.penalizado ? "🚫 Penalizado" : c.f1_estado === "pagada" ? "✓ Pagó" : c.fechaInstalacion ? "⏳ Pendiente" : "📅 Por instalar"}
       </span>
     </button>
@@ -8206,7 +8206,7 @@ function BarriosPantalla({ clientes, clientesMovil, onVolver, onVerCliente, ajus
           </div>
           )}
           {!compacto && e.movil > 0 && <div className="text-xs font-bold mt-1" style={ { color: "#001E62" } }>📱 {e.movil} cliente{e.movil === 1 ? "" : "s"} móvil aquí</div>}
-          {!compacto && e.vendidos >= 3 && <div className="text-xs font-bold mt-1" style={ { color: e.pagaron / e.vendidos >= 0.6 ? "#166534" : "#B45309" } }>💰 Pagaron la 1ra factura {e.pagaron} de {e.vendidos}</div>}
+          {!compacto && e.vendidos >= 3 && <div className="text-xs font-bold mt-1" style={ { color: e.pagaron / e.vendidos >= 0.6 ? "#001E62" : "#B45309" } }>💰 Pagaron la 1ra factura {e.pagaron} de {e.vendidos}</div>}
           {!compacto && e.bajas > 0 && <div className="text-xs font-bold mt-1" style={ { color: "#B45309" } }>⚠ {e.bajas} baja{e.bajas === 1 ? "" : "s"} (cancelados o penalizados)</div>}
         </button>
         {abre && (
@@ -8299,7 +8299,7 @@ function BarriosPantalla({ clientes, clientesMovil, onVolver, onVerCliente, ajus
                 </div>
                 {bloque(`🏆 Donde más vendí · ${rotulo}`, null, stats.masVentas.map((f) => fila("v" + f.e.id, f.e.barrio, lugarCorto(f.e), `${f.ventas} venta${f.ventas === 1 ? "" : "s"}`, "#001E62", null)), "Todavía no hay ventas en barrios conocidos en este período.")}
                 {bloque("⚠ Barrios que no pagan la 1ra factura", "Clientes cuya 1ra factura ya venció y no la han pagado. Toca para ver quiénes.", stats.nopagan.map((f) => fila("n" + f.e.id, f.e.barrio, `${lugarCorto(f.e)} · ${f.total} cliente${f.total === 1 ? "" : "s"}`, `${f.morosos.length} sin pagar`, "#B45309", f.morosos)), "✓ Ninguna 1ra factura vencida sin pagar.")}
-                {bloque("💰 Barrios donde más pagan", "Clientes que ya pagaron su 1ra factura.", stats.pagan.map((f) => fila("p" + f.e.id, f.e.barrio, lugarCorto(f.e), `${f.pagaron} de ${f.total}`, "#166534", null)), "Todavía no hay 1ras facturas pagadas en barrios conocidos.")}
+                {bloque("💰 Barrios donde más pagan", "Clientes que ya pagaron su 1ra factura.", stats.pagan.map((f) => fila("p" + f.e.id, f.e.barrio, lugarCorto(f.e), `${f.pagaron} de ${f.total}`, "#001E62", null)), "Todavía no hay 1ras facturas pagadas en barrios conocidos.")}
                 {bloque("✕ Bajas por barrio", "Cancelados o penalizados.", stats.bajas.map((f) => fila("b" + f.e.id, f.e.barrio, lugarCorto(f.e), `${f.bajas.length} baja${f.bajas.length === 1 ? "" : "s"}`, "#B45309", f.bajas)), "Sin bajas. ✓")}
                 {!stats.masVentas.length && !stats.nopagan.length && !stats.pagan.length && !stats.bajas.length && !stats.zonas.length && <div className="rounded-xl border bg-white p-4 text-sm text-center" style={ { borderColor: "#DFE5EF", color: "#5A6680" } }>Todavía no hay datos para mostrar en este período.</div>}
                 {bloque(`📍 Avance por zona · ${rotulo}`, null, stats.zonas.map((z) => fila("z" + z.k, z.nombre, z.lugar, `${z.ventas} venta${z.ventas === 1 ? "" : "s"} · ${z.clientes} cliente${z.clientes === 1 ? "" : "s"}`, "#001E62", null)), "Todavía no hay clientes por zona.")}
@@ -8333,7 +8333,7 @@ function BarriosPantalla({ clientes, clientesMovil, onVolver, onVerCliente, ajus
 
           <div className="mt-4 rounded-xl border bg-white" style={ { borderColor: nSin > 0 ? "#B45309" : "#DFE5EF" } }>
             <button type="button" onClick={() => setVerSin(!verSin)} aria-expanded={verSin} className="w-full text-left p-3 flex items-center justify-between gap-2" style={ { minHeight: 52 } }>
-              <span className="text-sm font-extrabold" style={ { color: nSin > 0 ? "#B45309" : "#166534" } }>{nSin > 0 ? `⚠ ${nSin} cliente${nSin === 1 ? "" : "s"} sin coincidencia` : "✓ Todos tus clientes coinciden con un barrio"}</span>
+              <span className="text-sm font-extrabold" style={ { color: nSin > 0 ? "#B45309" : "#001E62" } }>{nSin > 0 ? `⚠ ${nSin} cliente${nSin === 1 ? "" : "s"} sin coincidencia` : "✓ Todos tus clientes coinciden con un barrio"}</span>
               {nSin > 0 && <span aria-hidden="true" style={ { color: "#5A6680" } }>{verSin ? "▲" : "▼"}</span>}
             </button>
             {verSin && nSin > 0 && (
@@ -8425,7 +8425,7 @@ function AvanceRescate({ pcRef, pcHoy, tramo, ing, baseHoy, baseSim }) {
 // Anillos de progreso para la barra fija: uno por meta, con lo que falta al centro.
 // Clientes: cuántos faltan para el siguiente escalón. Ingresos: cuántos $ faltan para el acelerador.
 function AnillosRescate({ pcRef, tramo, ing }) {
-  const navy = "#001E62", azul = "#0072CE", verde = "#166534", mu = "#5A6680", cell = "#E3EDFA";
+  const navy = "#001E62", azul = "#0072CE", verde = "#001E62", mu = "#5A6680", cell = "#E3EDFA";
   const C = 2 * Math.PI * 21;
   const sig = TABLA_POSICION_NUEVA.find((t) => t.min > pcRef + 1e-9) || null;
   const tAct = TABLA_POSICION_NUEVA.filter((t) => pcRef + 1e-9 >= t.min).slice(-1)[0] || null;
@@ -8510,7 +8510,7 @@ function EscaleraRescateCompleta({ pcRef, pcHoy, tramo, ing, baseHoy, baseSim })
 
 // Consejos de arriba de la lista: a quién le conviene que pague y el plazo.
 function PanelRescate({ nPend, conviene, esMaximo, onMarcar, dias, ganaConviene }) {
-  const navy = "#001E62", mu = "#5A6680", verde = "#166534", naranja = "#B45309";
+  const navy = "#001E62", mu = "#5A6680", verde = "#001E62", naranja = "#B45309";
   const d = (n) => "$" + Math.round(n).toLocaleString("en-US");
   const nombre = (c) => tituloEs(c.nombre || "").split(" ").slice(0, 2).join(" ");
   const fila = { display: "flex", gap: 8, alignItems: "center", padding: "7px 0", fontSize: 14, lineHeight: 1.35 };
@@ -9663,7 +9663,7 @@ function FormReferido({ existe, onGuardar, onGuardarVarios, onCancelar }) {
           <textarea value={lista} onChange={(e) => { setLista(e.target.value); setErr(""); } } rows={5} placeholder={"Uno por línea:\nPedro 6123-4567\n6234-5678"} aria-label="Lista de contactos" style={ { ...estiloInput, height: "auto", padding: 10 } } />
           {lista.trim() && leido && (
             <div className="text-xs mt-2" style={ { color: "#374151" } }>
-              <div className="font-bold" style={ { color: "#0F5A2B" } }>✓ {leido.validos.length} {leido.validos.length === 1 ? "contacto listo" : "contactos listos"}</div>
+              <div className="font-bold" style={ { color: "#001E62" } }>✓ {leido.validos.length} {leido.validos.length === 1 ? "contacto listo" : "contactos listos"}</div>
               {leido.repetidos.length > 0 && <div className="mt-1">↺ Ya estaban guardados: {leido.repetidos.join(", ")}</div>}
               {leido.sinLeer.length > 0 && <div className="mt-1 font-bold" style={ { color: "#B45309" } }>⚠️ No pude leer: {leido.sinLeer.join(" | ")}</div>}
             </div>
@@ -9973,17 +9973,17 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
         </div>
       )}
       {resumenCola && (
-        <div className="px-4 py-3" style={ { background: "#E3F5EA", borderBottom: "1px solid #BFE3CC" } }>
-          <div className="text-sm font-extrabold" style={ { color: "#0F5A2B" } }>✓ Recorrido terminado</div>
-          <div className="text-sm mt-1" style={ { color: "#0F5A2B" } }>Enviaste {resumenCola.enviados} · saltaste {resumenCola.saltados} · faltan {resumenCola.faltan}</div>
-          <button type="button" onClick={() => setResumenCola(null)} className="mt-2 text-xs font-extrabold underline" style={ { color: "#0F5A2B" } }>Cerrar</button>
+        <div className="px-4 py-3" style={ { background: "#E3EDFA", borderBottom: "1px solid #BFE3CC" } }>
+          <div className="text-sm font-extrabold" style={ { color: "#001E62" } }>✓ Recorrido terminado</div>
+          <div className="text-sm mt-1" style={ { color: "#001E62" } }>Enviaste {resumenCola.enviados} · saltaste {resumenCola.saltados} · faltan {resumenCola.faltan}</div>
+          <button type="button" onClick={() => setResumenCola(null)} className="mt-2 text-xs font-extrabold underline" style={ { color: "#001E62" } }>Cerrar</button>
         </div>
       )}
       {verRefs && <ListaMisReferidos clientes={clientes} convergencias={convergencias} />}
       {llegoAlTope && (
-        <div className="px-4 py-3 text-sm font-bold" style={ { color: "#0F5A2B", background: "#E3F5EA" } }>✓ Listo con los nuevos de hoy. Los conocidos puedes seguir.</div>
+        <div className="px-4 py-3 text-sm font-bold" style={ { color: "#001E62", background: "#E3EDFA" } }>✓ Listo con los nuevos de hoy. Los conocidos puedes seguir.</div>
       )}
-      {guardadoMsg && <div className="px-4 py-2.5 text-sm font-bold" style={ { color: "#0F5A2B", background: "#E3F5EA" } }>{guardadoMsg}</div>}
+      {guardadoMsg && <div className="px-4 py-2.5 text-sm font-bold" style={ { color: "#001E62", background: "#E3EDFA" } }>{guardadoMsg}</div>}
       {!sinCabecera && lista.length === 0 && filtroEf !== "respondieron" && (
         <p className="px-4 py-4 text-sm" style={ { color: "#5A6680" } }>{filtroEf === "todos" ? "Nadie por escribir hoy. Aquí van a salir tus clientes 2 días después de pagar su 1ra factura." : "Nadie por escribir en este filtro."}</p>
       )}
@@ -10013,7 +10013,7 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ f.esMovil ? { background: "#0E7C66", color: "#FFFFFF" } : { background: "#001E62", color: "#FFFFFF" } }>{f.esMovil ? "Móvil" : "Hogar"}</span>
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ f.esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{f.esMovil ? "Móvil" : "Hogar"}</span>
                   <span className="font-bold text-sm truncate" style={ { color: "#001E62" } }>{nombreFila}</span>
                   
                 </div>
@@ -10047,7 +10047,7 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
                 {!esRef && f.plan && <div style={ filaInfo }>📶 {f.plan}</div>}
                 {!esRef && (f.barrio || fechaInst) && <div style={ filaInfo }>{f.barrio ? `📍 Barrio ${tituloEs(f.barrio)}` : ""}{f.barrio && fechaInst ? " · " : ""}{fechaInst ? `${f.esMovil ? "Activado" : "Instalado"} el ${fechaInst}` : ""}</div>}
                 {f.zona >= 3 && !esRef && <div style={ filaInfo }>📍 Zona con {f.zona} clientes tuyos</div>}
-                {f.tieneMovil && !esRef && <div style={ { ...filaInfo, fontWeight: 700, color: "#0F5A2B" } }>✓ Ya tiene móvil contigo</div>}
+                {f.tieneMovil && !esRef && <div style={ { ...filaInfo, fontWeight: 700, color: "#001E62" } }>✓ Ya tiene móvil contigo</div>}
                 {!esRef && n.estado === "pendiente" && <div style={ filaInfo }>✉️ {n.ultimoISO ? `Último mensaje: ${fechaLocalISO(new Date(n.ultimoISO)) === fechaLocalISO(new Date()) ? "hoy" : (() => { const d = -daysFromToday(fechaLocalISO(new Date(n.ultimoISO))); return d === 1 ? "hace 1 día" : `hace ${d} días`; })()}` : "Sin mensajes todavía"}</div>}
                 {otrosNums.length > 0 && <div style={ filaInfo }>También: {otrosNums.map((o) => `${o.etiqueta} (${o.estado})`).join(" · ")}</div>}
                 
@@ -10121,7 +10121,7 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
             <div role="button" tabIndex={0} aria-expanded={abierto} onClick={() => setGruposAbiertos((prev) => { const nx = new Set(prev); if (nx.has(cid)) nx.delete(cid); else nx.add(cid); return nx; })} className="flex items-center gap-2.5 cursor-pointer" style={ { minHeight: 60, padding: "8px 12px" } }>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ x.f.esMovil ? { background: "#0E7C66", color: "#FFFFFF" } : { background: "#001E62", color: "#FFFFFF" } }>{x.f.esMovil ? "Móvil" : "Hogar"}</span>
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ x.f.esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{x.f.esMovil ? "Móvil" : "Hogar"}</span>
                   <span className="font-bold text-sm truncate" style={ { color: "#001E62" } }>{tituloEs(x.f.cliente.nombre || "")}</span>
                   <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded flex-shrink-0" style={ { background: "#FFFFFF", color: "#5A6680", border: "1.5px solid #9AA5BD" } }>{g.length} contactos</span>
                 </div>
@@ -11388,7 +11388,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
             )}
           </div>
           <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs font-bold" style={ { color: "#5A6680" } }>
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={ movil ? { background: "#0E7C66", color: "#fff" } : { background: "#001E62", color: "#fff" } }>{movil ? "Móvil" : "Hogar"}</span>
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={ movil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#fff" } }>{movil ? "Móvil" : "Hogar"}</span>
             {plan && <span>{plan}</span>}
             {vence && <span style={ { color: vence.c } }>{vence.t}</span>}
             {chipsCliente(c)}
@@ -11410,7 +11410,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
   const vistaCobros = (
     <div>
       {periodoRescateActivo && rescateCandidatos.length === 0 && (
-        <div className="rounded-xl p-4 mb-4" style={ { background: "#E9F7EF", border: "1px solid #BEE8CE", color: "#166534" } }>
+        <div className="rounded-xl p-4 mb-4" style={ { background: "#E3EDFA", border: "1px solid #AFC0DC", color: "#001E62" } }>
           <div className="text-base font-bold">✅ Comisión asegurada{comisionConfirmadaHoy.completo ? `: ${fmtMonto(comisionConfirmadaHoy.total)}` : ""}</div>
           <div className="text-sm mt-1">Todos tus clientes de este ciclo ya pagaron su 1ra factura. No te queda nadie por cobrar.</div>
         </div>
@@ -11646,7 +11646,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
 
               {pagadosVista.length > 0 && (
                 <div className="mb-4">
-                  <button type="button" onClick={() => setVerPagados((v) => !v)} aria-expanded={verPagados} className="w-full text-left text-xs font-semibold" style={ { color: "#166534", minHeight: 36 } }>
+                  <button type="button" onClick={() => setVerPagados((v) => !v)} aria-expanded={verPagados} className="w-full text-left text-xs font-semibold" style={ { color: "#001E62", minHeight: 36 } }>
                     ✓ Ya pagaron · {pagadosVista.length} {verPagados ? "▲" : "▼"}
                   </button>
                   {verPagados && (
@@ -11654,11 +11654,11 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
                       {pagadosVista.map((c) => {
                         const mov = idsMovilHoy.has(c.id);
                         return (
-                          <div key={c.id} className="flex items-center gap-2.5 px-3 py-2 rounded-xl border" style={ { borderColor: "#BEE8CE", background: "#F3FBF6" } }>
+                          <div key={c.id} className="flex items-center gap-2.5 px-3 py-2 rounded-xl border" style={ { borderColor: "#AFC0DC", background: "#F3F6FB" } }>
                             <div className="flex-1 min-w-0">
                               <div className="font-bold truncate" style={ { color: "#0B4A99", fontSize: 14 } }>{tituloEs(c.nombre || "")}</div>
-                              <div className="text-xs font-bold" style={ { color: "#166534" } }>
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded mr-2" style={ mov ? { background: "#0E7C66", color: "#fff" } : { background: "#001E62", color: "#fff" } }>{mov ? "Móvil" : "Hogar"}</span>
+                              <div className="text-xs font-bold" style={ { color: "#001E62" } }>
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded mr-2" style={ mov ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#fff" } }>{mov ? "Móvil" : "Hogar"}</span>
                                 {c.f1_saldoPendiente ? "Pago parcial" : "Pagada"}
                               </div>
                             </div>
@@ -13514,7 +13514,7 @@ function AlertasTab({ alertasHoy: alertasHogar, alertasMovil, onMarcarMovil, onP
                       const t = TIPOS_ALERTA.find((x) => x.type === it.tipo);
                       return (
                         <div key={it.cliente.id + "-" + it.tipo + "-" + k} className="flex items-center gap-2 mt-1 min-w-0">
-                          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ { background: it.esMovil ? "#0E7C66" : "#001E62", color: "#FFFFFF" } }>{it.esMovil ? "Móvil" : "Hogar"}</span>
+                          <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ it.esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{it.esMovil ? "Móvil" : "Hogar"}</span>
                           <span className="text-sm font-semibold truncate" style={ { color: "#001E62", minWidth: 0 } }>{it.cliente.nombre}</span>
                           <span className="text-sm flex-shrink-0" style={ { color: "#3D4A66" } }>· {t ? t.corto : ""}</span>
                         </div>
@@ -13569,15 +13569,15 @@ function AlertasTab({ alertasHoy: alertasHogar, alertasMovil, onMarcarMovil, onP
       {resumenEnvio && (
         <div
           className="flex items-center justify-between gap-3 rounded-lg p-4 mb-4 flex-wrap"
-          style={ { background: "#E9F7EF", border: "1px solid #BEE8CE" } }
+          style={ { background: "#E3EDFA", border: "1px solid #AFC0DC" } }
         >
-          <p className="text-sm" style={ { color: "#166534" } }>
+          <p className="text-sm" style={ { color: "#001E62" } }>
             ✅ Envío en cadena terminado: <span className="font-semibold">{resumenEnvio.enviados} de {resumenEnvio.total}</span> mensajes marcados como enviados.
           </p>
           <button
             onClick={() => setResumenEnvio(null)}
             className="text-xs font-medium"
-            style={ { color: "#166534" } }
+            style={ { color: "#001E62" } }
           >
             Cerrar
           </button>
@@ -13654,7 +13654,7 @@ function AlertasTab({ alertasHoy: alertasHogar, alertasMovil, onMarcarMovil, onP
                         >
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ esMovil ? { background: "#0E7C66", color: "#FFFFFF" } : { background: "#001E62", color: "#FFFFFF" } }>{esMovil ? "Móvil" : "Hogar"}</span>
+                              <span className="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style={ esMovil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#FFFFFF" } }>{esMovil ? "Móvil" : "Hogar"}</span>
                               <span className="font-bold text-sm truncate" style={ { color: "#001E62" } }>{tituloEs(cliente.nombre || "")}</span>
                               {((esMovil && !milestone.n) || milestone.n === 1)
                                 ? <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded flex-shrink-0" style={ { background: "#001E62", color: "#FFFFFF", border: "1.5px solid #001E62" } }>1ª factura</span>
@@ -14086,7 +14086,7 @@ function armarResultadosBusqueda({ q, hogares, moviles, todosHogares, prospectos
 function BusquedaGlobalClientes({ items, tipos, onHogar, onMovil, onProspecto, onRecuperar }) {
   const marca = {
     h: { t: "🏠 Hogar", bg: "#E3EDFA", fg: "#0B4A99" },
-    m: { t: "📱 Móvil", bg: "#E3F5EA", fg: "#0F5A2B" },
+    m: { t: "📱 Móvil", bg: "#E3EDFA", fg: "#001E62" },
     p: { t: "🧭 Prospecto", bg: "#FFF3DC", fg: "#B45309" },
     e: { t: "🗑 Eliminado", bg: "#F1F4F9", fg: "#4A5878" },
   };
@@ -14153,7 +14153,7 @@ function FilaCicloPendiente({ item, onAbrir, onConfirmar }) {
   return (
     <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-3 mb-2">
       <button type="button" onClick={() => onAbrir(item)} className="w-full text-left flex items-start gap-2" style={ { background: "transparent", border: 0, padding: 0 } }>
-        <span className="shrink-0 text-xs font-bold rounded-full px-2 py-0.5 mt-0.5" style={ esH ? { background: "#E3EDFA", color: "#0B4A99" } : { background: "#E3F5EA", color: "#0F5A2B" } }>{esH ? "🏠 Hogar" : "📱 Móvil"}</span>
+        <span className="shrink-0 text-xs font-bold rounded-full px-2 py-0.5 mt-0.5" style={ esH ? { background: "#E3EDFA", color: "#0B4A99" } : { background: "#E3EDFA", color: "#001E62" } }>{esH ? "🏠 Hogar" : "📱 Móvil"}</span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-bold break-words" style={ { color: "#001E62" } }>{c.nombre}</span>
           <span className="block text-xs mt-0.5" style={ { color: "#5A6680" } }>{item.sub}</span>
@@ -15420,7 +15420,7 @@ function ClientesTab({ movilesEliminados, clientes, clientesCompletos, prospecto
                       {enProceso && (() => {
                         const lf = lineaFactura(c);
                         if (!lf) return null;
-                        if (lf.pagada) return <div className="mt-1.5 text-xs font-bold" style={ { color: "#166534" } }>✓ 1ra factura pagada</div>;
+                        if (lf.pagada) return <div className="mt-1.5 text-xs font-bold" style={ { color: "#001E62" } }>✓ 1ra factura pagada</div>;
                         return (
                           <div className="mt-1.5 text-xs font-bold flex flex-col gap-1">
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
@@ -16806,7 +16806,7 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
   const pad =(n) => String(n).padStart(2, "0");
   const numWa = String(c.whatsapp || c.telefono || "").replace(/\D/g, "") ? telefonoWhatsapp(c.whatsapp || c.telefono) : "";
   const irWa = (url) => (e) => { e.preventDefault(); window.location.href = url; };
-  const AMBAR = ["#FFF3DC", "#B45309", "#B45309"], VERDE = ["#E3F5EA", "#0F5A2B", "#166534"], AZUL = ["#E3EDFA", "#0072CE", "#0072CE"], GRIS = ["#F1F4F9", "#4A5878", "#DFE5EF"];
+  const AMBAR = ["#FFF3DC", "#B45309", "#B45309"], VERDE = ["#FFFFFF", "#001E62", "#001E62"], AZUL = ["#E3EDFA", "#0072CE", "#0072CE"], GRIS = ["#F1F4F9", "#4A5878", "#DFE5EF"];
   const chip = (t, col) => <span className="inline-block text-xs font-medium rounded-full px-2.5 py-0.5" style={ { background: col[0], color: col[1], border: "1px solid " + col[2] } }>{t}</span>;
   const filas = (arr) => arr.filter(Boolean).map(([k, v], i) => (
     <div key={k} className="flex justify-between gap-3 py-1.5 text-sm" style={ { borderTop: i ? "1px solid #EEF2F9" : "none" } }>
@@ -17479,7 +17479,7 @@ function ClientesMovilPanel({ clientesMovil, onAgregar, onEditar, onEliminar, me
                   tabIndex={0}
                   onClick={() => copiarLinea("form", telefono)}
                   className="inline-flex items-center justify-center mt-1.5 text-sm font-semibold px-3 rounded-md cursor-pointer"
-                  style={ { minHeight: 40, background: lineaCopiada === "form" ? "#E3F5EA" : "#FFFFFF", color: lineaCopiada === "form" ? "#0F5A2B" : "#0B4A99", border: "2px solid " + (lineaCopiada === "form" ? "#7CC79A" : "#0B4A99") } }
+                  style={ { minHeight: 40, background: lineaCopiada === "form" ? "#E3EDFA" : "#FFFFFF", color: lineaCopiada === "form" ? "#001E62" : "#0B4A99", border: "2px solid " + (lineaCopiada === "form" ? "#7CC79A" : "#0B4A99") } }
                 >
                   {lineaCopiada === "form" ? "Copiado ✓" : "Copiar número"}
                 </div>
@@ -17907,7 +17907,7 @@ function ClientesMovilPanel({ clientesMovil, onAgregar, onEditar, onEliminar, me
                                   tabIndex={0}
                                   onClick={() => copiarLinea(c.id, c.telefono)}
                                   className="inline-flex items-center font-sans text-xs font-bold px-2.5 py-1 rounded-md cursor-pointer"
-                                  style={ { background: lineaCopiada === c.id ? "#E3F5EA" : "#FFFFFF", color: lineaCopiada === c.id ? "#0F5A2B" : "#0B4A99", border: "1.5px solid " + (lineaCopiada === c.id ? "#7CC79A" : "#0B4A99") } }
+                                  style={ { background: lineaCopiada === c.id ? "#E3EDFA" : "#FFFFFF", color: lineaCopiada === c.id ? "#001E62" : "#0B4A99", border: "1.5px solid " + (lineaCopiada === c.id ? "#7CC79A" : "#0B4A99") } }
                                 >
                                   {lineaCopiada === c.id ? "Copiado ✓" : "Copiar"}
                                 </span>
@@ -20400,7 +20400,7 @@ function BuscadorClientesModal({ clientes, convergencias, onElegir, onClose }) {
           ) : (
             resultados.map((r) => (
               <button key={(r.movil ? "m" : "h") + r.id} type="button" onClick={() => onElegir(r)} className="w-full text-left flex items-center gap-3 px-2 py-2.5 rounded-xl" style={ { background: "transparent", border: 0, borderBottom: "1px solid #EEF1F7", minHeight: 52 } }>
-                <span className="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded" style={ { background: r.movil ? "#0F7B5F" : "#001E62", color: "#fff" } }>{r.movil ? "Móvil" : "Hogar"}</span>
+                <span className="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded" style={ r.movil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#fff" } }>{r.movil ? "Móvil" : "Hogar"}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold truncate">{tituloEs(r.nombre || "")}</span>
                   {r.sub && <span className="block text-xs truncate" style={ { color: "#5A6680" } }>{r.sub}</span>}
