@@ -5223,6 +5223,7 @@ function App() {
                 </div>
                 <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, 1))} disabled={periodoDash === periodoActualApp} aria-label="Período siguiente" className="shrink-0" style={ { width: 30, height: 36, color: "#fff", background: "transparent", border: 0, fontSize: 20, opacity: periodoDash === periodoActualApp ? 0.3 : 1 } }>›</button>
               </div>
+              <button type="button" onClick={() => setModoOrdenDash((v) => !v)} aria-pressed={modoOrdenDash} aria-label="Ordenar tarjetas" className="w-full flex items-center justify-center gap-1.5 rounded-xl text-sm font-bold mt-2" style={ { height: 38, border: "1.5px solid rgba(255,255,255,.45)", color: modoOrdenDash ? "#001E62" : "#fff", background: modoOrdenDash ? "#fff" : "transparent" } }>{modoOrdenDash ? "\u2713 Listo" : "\u2195 Ordenar tarjetas"}</button>
               {periodoDash !== periodoActualApp && (
                 <button type="button" onClick={() => setPeriodoDash(periodoActualApp)} className="w-full text-xs font-bold mt-1.5" style={ { color: "#FFD27A", background: "transparent", border: 0, minHeight: 28 } }>↩ Volver al mes actual</button>
               )}
@@ -11850,20 +11851,6 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
         </button>
       )}
 
-      {!modoOrden && (
-        <div className={"flex justify-end mb-3"}>
-        <button
-          type="button"
-          onClick={() => setModoOrden(!modoOrden)}
-          aria-label="Ordenar tarjetas"
-          aria-pressed={!!modoOrden}
-          className="flex items-center justify-center gap-1.5 rounded-full text-sm font-bold px-3"
-          style={ { height: 36, color: modoOrden ? "#fff" : "#0072CE", background: modoOrden ? "#0072CE" : "#E3EDFA", border: 0 } }
-        >
-          {modoOrden ? "\u2713 Listo" : "\u2195 Ordenar"}
-        </button>
-      </div>
-      )}
       {modoOrden && (
         <div className="sticky top-2 z-30 flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 mb-4 text-sm" style={ { background: "#001E62", color: "white", boxShadow: "0 6px 18px rgba(0,30,98,.25)" } }>
           <span><b>Modo ordenar</b><br /><span className="text-xs opacity-90"><span className="xl:hidden">Mueve o esconde las tarjetas</span><span className="hidden xl:inline">Arrastra las tarjetas (o usa ▲ ▼) y suéltalas donde quieras</span></span></span>
