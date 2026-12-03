@@ -83,11 +83,6 @@
   .mf-splash-logo { width: 84px; height: 84px; border-radius: 50%; background: #fff; color: #001E62; font-weight: 800; font-size: 32px; letter-spacing: -0.02em; display: flex; align-items: center; justify-content: center; }
   @keyframes mfLate { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,0); } 50% { transform: scale(1.12); box-shadow: 0 0 0 14px rgba(255,255,255,.12); } }
   @media (prefers-reduced-motion: no-preference) { .mf-splash-logo { animation: mfLate .55s ease-in-out 2; } }
-  /* Espacio entre tarjetas ajustable (Configuración): escala los márgenes de abajo según --mf-gap. */
-  .mf-esp .mb-3 { margin-bottom: calc(var(--mf-gap, 16px) * 0.75) !important; }
-  .mf-esp .mb-4 { margin-bottom: var(--mf-gap, 16px) !important; }
-  .mf-esp .mb-5 { margin-bottom: calc(var(--mf-gap, 16px) * 1.25) !important; }
-  .mf-esp .mb-6 { margin-bottom: calc(var(--mf-gap, 16px) * 1.5) !important; }
   .mf-nav { transition: transform .25s ease; }
   .mf-nav.mf-nav-oculta { transform: translateY(calc(100% + 34px)); }
   @keyframes mfSlideDer { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -5630,7 +5625,7 @@ function App() {
         );
       })()}
       <main
-        className={"flex-1 min-w-0 w-full px-4 pt-20 pb-32 sm:px-8 sm:pt-20 sm:pb-32 md:pt-7 md:pb-7 max-w-5xl" + (tab === "dashboard" || tab === "clientes" || tab === "detalle" ? " xl:max-w-[1240px]" : "") + (slide ? " mf-slide-" + slide : fadeTab ? " mf-fade-tab" : "") + (tab === "dashboard" || tab === "clientes" || tab === "alertas" ? " mf-esp" : "")}
+        className={"flex-1 min-w-0 w-full px-4 pt-20 pb-32 sm:px-8 sm:pt-20 sm:pb-32 md:pt-7 md:pb-7 max-w-5xl" + " xl:max-w-[1240px]" + (slide ? " mf-slide-" + slide : fadeTab ? " mf-fade-tab" : "") + (tab === "dashboard" || tab === "clientes" || tab === "alertas" ? " mf-esp" : "")}
         style={ { ...(tab === "dashboard" || tab === "clientes" || tab === "alertas" ? { "--mf-gap": espacios[tab === "dashboard" ? "dash" : tab === "clientes" ? "cli" : "msj"] + "px" } : {}), ...(cadena ? { paddingBottom: 230 } : {}) } }
       >
         {!loaded && !clientesDeCache ? (
@@ -18552,7 +18547,7 @@ function PrecierreTab({ clientes, convergencias, estado, setEstado, onIrNuevo, o
   });
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-3xl xl:mx-auto">
       <div className="flex mb-4" style={ { padding: 3, background: "#E8EDF6", border: "1px solid #DFE5EF", borderRadius: 14 } }>
         <button
           onClick={() => setVerif((v) => ({ ...v, modo: "precierre" }))}
@@ -19945,7 +19940,7 @@ function FormularioCliente({ form, setForm, onSubmit, editing, editingId, onCanc
   }, [form.fechaInstalacion, form.cicloFacturacion, form.montoMensual]);
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl xl:mx-auto">
       <div className="flex items-center gap-2 mb-1">
         <h1 className="text-xl font-extrabold">{editing ? "Editar cliente" : "Nuevo cliente"}</h1>
         <button
@@ -20619,34 +20614,6 @@ function ConfigModal({ espacios, setEspacios, onClose, onDeshacer, puedeDeshacer
             />
           </div>
           <p className="text-xs mt-1.5" style={ { color: "#5A6680" } }>A partir de qué % de prorrateo se envía el aviso D+3</p>
-        </div>
-        <div className="py-3 border-t" style={ { borderColor: "#DFE5EF" } }>
-          <div className="text-sm font-semibold mb-2" style={ { color: "#001E62" } }>Espacio entre tarjetas</div>
-          {(() => {
-            const filas = [["general", "Todas las pestañas"], ["dash", "🏠 Dashboard"], ["cli", "👥 Clientes"], ["msj", "💵 Mensajes"]];
-            const prom = Math.round((espacios.dash + espacios.cli + espacios.msj) / 3);
-            return filas.map(([k, t]) => {
-              const v = k === "general" ? prom : espacios[k];
-              return (
-                <label key={k} className="flex items-center gap-2 py-1.5" style={ { color: "#001E62" } }>
-                  <span className="text-xs font-semibold" style={ { width: 118 } }>{t}</span>
-                  <input
-                    type="range"
-                    min="0"
-                    max="20"
-                    step="1"
-                    value={v}
-                    onChange={(e) => { const n = Number(e.target.value); setEspacios(k === "general" ? { dash: n, cli: n, msj: n } : { ...espacios, [k]: n }); } }
-                    className="flex-1"
-                    aria-label={"Espacio entre tarjetas: " + t}
-                    style={ { minHeight: 32 } }
-                  />
-                  <span className="text-xs font-bold font-mono" style={ { width: 38, textAlign: "right" } }>{v} px</span>
-                </label>
-              );
-            });
-          })()}
-          <button type="button" onClick={() => setEspacios({ dash: 8, cli: 8, msj: 8 })} className="text-xs font-semibold underline mt-1" style={ { color: "#0B4A99", minHeight: 36 } }>Restablecer (8 px)</button>
         </div>
         <button
           onClick={onCerrarSesion}
