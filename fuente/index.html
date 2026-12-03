@@ -11933,7 +11933,7 @@ function Dashboard({ onMarcarInstalado, onReprogramarInstalacion, onCopiarMensaj
                   ) : <span />}
                   <span className="inline-flex items-baseline gap-1.5">{etiquetaChip("Seguro", false)}<b className="font-mono" style={ { color: "#001E62", fontSize: 30 } }>{fmtMonto(comisionConfirmadaHoy.total).replace(/\.00$/, "")}</b></span>
                 </div>
-                <button type="button" onClick={onAbrirComision} className="rounded-lg text-white font-bold text-[13px] flex items-center justify-center" style={ { minHeight: 44, background: "#001E62", margin: "0 12px 10px", width: "calc(100% - 24px)" } }>{nPorCobrar} por cobrar · Abrir herramienta de cobro ›</button>
+                {!(vista !== "cobros" && periodoRescateActivo && rescateCandidatos.length > 0 && !ocultosActual.includes("cobro")) && <button type="button" onClick={onAbrirComision} className="rounded-lg text-white font-bold text-[13px] flex items-center justify-center" style={ { minHeight: 44, background: "#001E62", margin: "0 12px 10px", width: "calc(100% - 24px)" } }>{nPorCobrar} por cobrar · Abrir herramienta de cobro ›</button>}
               </div>
             );
           } else {
