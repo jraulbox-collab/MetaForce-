@@ -126,7 +126,8 @@
   .mf-av-punto { display: inline-block; animation: mf-av-pulso 1.6s ease-in-out infinite; }
   @keyframes mf-av-pulso { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
   @media (prefers-reduced-motion: reduce) { .mf-av-cuerpo, .mf-av-flecha { transition: none !important; } .mf-av-cuerpo .mf-av-int > *, .mf-av-punto { animation: none !important; } }
-  .mf-claro { color: #001E62; }
+  .mf-tarj{border:1px solid #DFE5EF;border-radius:16px;box-shadow:0 2px 8px rgba(0,30,98,.07)}
+    .mf-claro { color: #001E62; }
   .mf-claro .opacity-80, .mf-claro .opacity-90 { opacity: 1 !important; }
   .mf-claro [style*="color: rgb(255, 255, 255)"] { color: #001E62 !important; }
   .mf-claro [style*="background: rgba(255, 255, 255"] { background: rgba(0, 30, 98, 0.07) !important; }
@@ -1053,7 +1054,7 @@ function AvisoNumeros({ numeros, clientes, moviles, excluir, onAbrirHogar, onAbr
         return (
           <div key={i} className="flex items-center justify-between gap-2 py-1.5 text-sm" style={ { borderTop: i ? "1px solid #F0D9AE" : "none" } }>
             <div className="min-w-0">
-              <div style={ { color: "#111827" } }>{f.tel}</div>
+              <div className="inline-flex items-center gap-2" style={ { color: "#111827" } }>{f.tel}<NumeroAcciones tel={f.tel} /></div>
               <div className="text-xs" style={ { color: "#5A6680" } }>{f.etq ? f.etq + " · " : ""}{textoDuenoNumero(f.d)}</div>
             </div>
             {abrir && <button type="button" onClick={() => abrir(f.d.c)} className="text-sm font-bold shrink-0" style={ { color: "#0072CE" } }>Abrir</button>}
@@ -1067,8 +1068,7 @@ function AvisoNumeros({ numeros, clientes, moviles, excluir, onAbrirHogar, onAbr
 function TarjetaApareceComoContacto({ lista, onAbrirHogar, onAbrirMovil }) {
   if (!lista || !lista.length) return null;
   return (
-    <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 mb-3">
-      <h2 className="text-sm font-semibold mb-1.5" style={ { color: "#001E62" } }>También aparece como contacto de</h2>
+    <TarjetaA icono="🔗" titulo="También aparece como contacto de">
       {lista.map((d, i) => {
         const abrir = d.tipo === "hogar" ? onAbrirHogar : onAbrirMovil;
         return (
@@ -1078,7 +1078,7 @@ function TarjetaApareceComoContacto({ lista, onAbrirHogar, onAbrirMovil }) {
           </div>
         );
       })}
-    </div>
+    </TarjetaA>
   );
 }
 // Mensaje para el titular del Hogar (solo mientras el plazo siga vigente).
@@ -1825,6 +1825,29 @@ function BotonWaChico({ tel, fondo }) {
       </svg>
     </a>
   );
+}
+// Copia un número solo con dígitos (sin guiones ni espacios); conserva el "+" si trae código de país.
+function BotonCopiarNum({ tel }) {
+  const [ok, setOk] = React.useState(false);
+  const d = String(tel || "").replace(/\D/g, "");
+  if (d.length < 7) return null;
+  const limpio = (String(tel).trim().startsWith("+") ? "+" : "") + d;
+  const copiar = async (e) => {
+    e.stopPropagation(); e.preventDefault();
+    try { await navigator.clipboard.writeText(limpio); } catch (_) {
+      const t = document.createElement("textarea"); t.value = limpio; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (__) {} document.body.removeChild(t);
+    }
+    setOk(true); setTimeout(() => setOk(false), 1200);
+  };
+  return (
+    <button type="button" onClick={copiar} aria-label={"Copiar número " + tel} title="Copiar número" className="shrink-0 inline-flex items-center justify-center rounded-full text-xs font-bold" style={ { width: 28, height: 28, background: "#E3EDFA", color: "#001E62", border: 0 } }>
+      {ok ? "✓" : "📋"}
+    </button>
+  );
+}
+// Copiar + WhatsApp, juntos y discretos, para acompañar cualquier número.
+function NumeroAcciones({ tel }) {
+  return <span className="inline-flex items-center gap-1.5"><BotonCopiarNum tel={tel} /><BotonWaChico tel={tel} /></span>;
 }
 function BotonLlamarChico({ tel }) {
   const d = String(tel || "").replace(/\D/g, "").slice(-8);
@@ -5607,7 +5630,7 @@ function App() {
         );
       })()}
       <main
-        className={"flex-1 min-w-0 w-full px-4 pt-20 pb-32 sm:px-8 sm:pt-20 sm:pb-32 md:pt-7 md:pb-7 max-w-5xl" + (tab === "dashboard" ? " xl:max-w-[1240px]" : "") + (slide ? " mf-slide-" + slide : fadeTab ? " mf-fade-tab" : "") + (tab === "dashboard" || tab === "clientes" || tab === "alertas" ? " mf-esp" : "")}
+        className={"flex-1 min-w-0 w-full px-4 pt-20 pb-32 sm:px-8 sm:pt-20 sm:pb-32 md:pt-7 md:pb-7 max-w-5xl" + (tab === "dashboard" || tab === "clientes" || tab === "detalle" ? " xl:max-w-[1240px]" : "") + (slide ? " mf-slide-" + slide : fadeTab ? " mf-fade-tab" : "") + (tab === "dashboard" || tab === "clientes" || tab === "alertas" ? " mf-esp" : "")}
         style={ { ...(tab === "dashboard" || tab === "clientes" || tab === "alertas" ? { "--mf-gap": espacios[tab === "dashboard" ? "dash" : tab === "clientes" ? "cli" : "msj"] + "px" } : {}), ...(cadena ? { paddingBottom: 230 } : {}) } }
       >
         {!loaded && !clientesDeCache ? (
@@ -7334,7 +7357,7 @@ function TarjetaA({ icono, titulo, sub, subAviso, accion, urgente, onClick, chil
   );
   const estiloCab = { background: "#E3EDFA", borderBottom: "1px solid #C9DAF2", padding: "10px 14px", minHeight: 52 };
   return (
-    <section className={"min-w-0" + (cls ? " " + cls : "")} style={ { background: "#fff", border: urgente ? "3px solid #FFD100" : "1px solid #DFE5EF", borderRadius: 16, boxShadow: "0 2px 8px rgba(0,30,98,.07)", overflow: "hidden", marginBottom: 16 } }>
+    <section className={"min-w-0" + (cls ? " " + cls : "")} style={ { background: "#fff", border: urgente ? "3px solid #FFD100" : "1px solid #DFE5EF", borderRadius: 16, boxShadow: "0 2px 8px rgba(0,30,98,.07)", overflow: "hidden", marginBottom: 16, breakInside: "avoid" } }>
       {onClick ? (
         <button type="button" onClick={onClick} className="flex items-center gap-2.5 w-full" style={ { ...estiloCab, border: 0, borderBottom: "1px solid #C9DAF2" } }>{cab}</button>
       ) : (
@@ -9813,7 +9836,7 @@ function ListaMisReferidos({ clientes, convergencias }) {
             <div className="text-sm font-bold" style={ { color: "#001E62" } }>{f.nombre ? tituloEs(f.nombre) : f.tel}</div>
             <div className="text-[11px]" style={ { color: "#5A6680" } }>{f.nombre ? `${f.tel} · ` : ""}Lo dio {tituloEs(f.dador)}</div>
           </div>
-          <BotonWaChico tel={f.tel} />
+          <NumeroAcciones tel={f.tel} />
           <span className="shrink-0 text-[11px] font-extrabold px-2 py-1 rounded-lg" style={ { background: "#EAF0FB", color: "#001E62" } }>{f.estado}</span>
         </div>
       ))}
@@ -10073,7 +10096,7 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
             </div>
             {msgKey === key && (
               <div className="mf-abrir px-3 pb-3" style={ { borderTop: "1px solid #EEF1F7" } }>
-                <div className="text-sm mt-2 font-bold font-mono" style={ { color: "#3D4A66" } }>{n.tel}</div>
+                <div className="text-sm mt-2 font-bold font-mono flex items-center gap-2" style={ { color: "#3D4A66" } }>{n.tel}<NumeroAcciones tel={n.tel} /></div>
                 {esRef && <div style={ filaInfo }>Recomendado por un contacto de {tituloEs(c.nombre || "")}</div>}
                 {!esRef && f.diasDesde !== null && <div style={ filaInfo }>💵 Pagó su 1ra factura {f.diasDesde === 0 ? "hoy" : f.diasDesde === 1 ? "hace 1 día" : `hace ${f.diasDesde} días`}</div>}
                 {!esRef && f.plan && <div style={ filaInfo }>📶 {f.plan}</div>}
@@ -13858,16 +13881,16 @@ function CicloHogarConfirmar({ cliente, onConfirmar }) {
   if (cicloHogarPorConfirmar(cliente)) {
     const elegir = (n) => confirmarAccion(null, `¿Confirmas que en Tigo el ciclo de ${cliente.nombre} es el ${String(n).padStart(2, "0")}?`, () => onConfirmar(cliente.id, n), { si: "✓ Sí, es ese ciclo" });
     return (
-      <div className="mt-2 rounded-xl px-2.5 py-2" style={ { background: "#FFF3DC", border: "1.5px dashed #B45309" } }>
+      <div className="mt-2 rounded-xl px-2.5 py-2" style={ { background: "#E3EDFA", border: "1.5px dashed #0072CE" } }>
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-xs font-bold shrink-0" style={ { color: "#92400E" } }>🔄 Ciclo en Tigo</span>
+          <span className="text-xs font-bold shrink-0" style={ { color: "#001E62" } }>🔄 Ciclo en Tigo</span>
           {[1, 6, 15, 21].map((n) => (
             <button key={n} type="button" onClick={() => elegir(n)} aria-label={"Ciclo " + String(n).padStart(2, "0") + (actual === n && sugerible ? " sugerido" : "")} className="text-sm font-bold rounded-full" style={ { minHeight: 36, minWidth: 44, background: actual === n && sugerible ? "#001E62" : "#fff", color: actual === n && sugerible ? "#fff" : "#001E62", border: "1.5px solid #001E62" } }>
               {String(n).padStart(2, "0")}
             </button>
           ))}
         </div>
-        {cliente.fechaInstalacion >= FECHA_INICIO_ESPERA_CICLO && <div className="text-xs mt-1" style={ { color: "#92400E" } }>Sus mensajes esperan{sugerible ? " · azul = sugerido" : " · cliente antiguo: mira su ciclo en Tigo"}</div>}
+        {cliente.fechaInstalacion >= FECHA_INICIO_ESPERA_CICLO && <div className="text-xs mt-1" style={ { color: "#5A6680" } }>Sus mensajes esperan{sugerible ? " · azul = sugerido" : " · cliente antiguo: mira su ciclo en Tigo"}</div>}
       </div>
     );
   }
@@ -13907,7 +13930,7 @@ function FranjaPrimeraFactura({ milestone, cliente }) {
   } else if (milestone.type === "d1") detalle = " · 🧾 Ya salió la factura";
   else detalle = " · ⏰ Pagar antes de que venza";
   return (
-    <div className="rounded-md px-2.5 py-1.5 mt-2 text-xs font-extrabold" style={ { background: "#0072CE", color: "#FFFFFF" } }>
+    <div className="rounded-md px-2.5 py-1.5 mt-2 text-xs font-extrabold" style={ { background: "#E3EDFA", color: "#001E62", border: "1px solid #C9DAF2" } }>
       🆕 1ª FACTURA{detalle}
     </div>
   );
@@ -14161,7 +14184,7 @@ function FilaCicloPendiente({ item, onAbrir, onConfirmar }) {
   };
   const elegir = (n) => confirmarAccion(null, `¿Confirmas que en Tigo el ciclo de ${c.nombre} es el ${pad2(n)}?`, () => onConfirmar(item, n, sugerido), { si: "✓ Sí, es ese ciclo" });
   return (
-    <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-3 mb-2">
+    <div className="bg-white mf-tarj p-3 mb-2">
       <button type="button" onClick={() => onAbrir(item)} className="w-full text-left flex items-start gap-2" style={ { background: "transparent", border: 0, padding: 0 } }>
         <span className="shrink-0 text-xs font-bold rounded-full px-2 py-0.5 mt-0.5" style={ esH ? { background: "#E3EDFA", color: "#0B4A99" } : { background: "#E3EDFA", color: "#001E62" } }>{esH ? "🏠 Hogar" : "📱 Móvil"}</span>
         <span className="min-w-0 flex-1">
@@ -14388,6 +14411,7 @@ function ClientesTab({ movilesEliminados, clientes, clientesCompletos, prospecto
               >
                 {copiedCell === c.id + "tel" ? "✓" : "📋"}
               </button>
+              <span className="inline-flex" style={ { transform: "scale(.78)", margin: "-5px -3px" } }><BotonWaChico tel={c.telefono} /></span>
             </div>
             {search.trim() && (() => { const r = razonBusquedaHogar(c, search.trim(), movilesPorHogarTab.get(c.id)); return r ? <div className="text-xs mt-0.5" style={ { color: "#0B4A99", whiteSpace: "normal" } }>Coincide en {r}</div> : null; })()}
             {cicloHogarPorConfirmar(c) && <div className="mt-1"><CicloHogarConfirmar cliente={c} onConfirmar={onConfirmarCiclo} /></div>}
@@ -15353,7 +15377,7 @@ function ClientesTab({ movilesEliminados, clientes, clientesCompletos, prospecto
       })()}
 
       {visiblesFinal.length === 0 ? (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-10 text-center">
+        <div className="bg-white p-10 text-center" style={ { border: "1px solid #DFE5EF", borderRadius: 16, boxShadow: "0 2px 8px rgba(0,30,98,.07)" } }>
           <p className="text-sm" style={ { color: "#5A6680" } }>
             {filtroEstado || filtroInstalacion || filtroPlan || rangoActivo
               ? "No hay clientes con ese filtro."
@@ -15420,7 +15444,7 @@ function ClientesTab({ movilesEliminados, clientes, clientesCompletos, prospecto
                     <button type="button" onClick={() => onVerDetalle(c)} className="text-left block w-full">
                       <div className="flex items-center gap-2">
                         <span className="font-extrabold text-sm flex-1 min-w-0" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{c.nombre}</span>
-                        <span className="text-[10.5px] font-extrabold rounded-md px-1.5 py-0.5" style={ { background: "#EAF0FB", color: "#0B4A99", border: "1px solid #CFE0F7" } }>Hogar</span>
+                        <span className="text-[10.5px] font-extrabold rounded-md px-1.5 py-0.5" style={ { background: "#001E62", color: "#fff" } }>🏠 Hogar</span>
                       </div>
                       <div className="flex items-center justify-between text-xs mt-1 mb-2" style={ { color: "#5A6680" } }>
                         <span className="min-w-0 truncate">{plan}{c.creadoEn ? <span style={ { color: "#8A94A8" } }> · ingresado {fmtFecha(fechaLocalISO(c.creadoEn))}</span> : null}</span>
@@ -15598,10 +15622,10 @@ function ClientesTab({ movilesEliminados, clientes, clientesCompletos, prospecto
           </div>
 
           {/* Vista de tabla clásica: solo en pantallas anchas (tablet/desktop). */}
-          <div className="hidden md:block bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
+          <div className="hidden md:block bg-white overflow-x-auto" style={ { border: "1px solid #DFE5EF", borderRadius: 16, boxShadow: "0 2px 8px rgba(0,30,98,.07)" } }>
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left" style={ { background: "#F3F6FB" } }>
+              <tr className="text-left" style={ { background: "#E3EDFA", borderBottom: "1px solid #C9DAF2" } }>
                 {columnasAMostrar.map((key) => {
                   const col = COLUMNAS_CLIENTES.find((c) => c.key === key);
                   const activa = ordenarPor === key;
@@ -15925,7 +15949,7 @@ function BloqueInstalacionProgramada({ cliente, onGuardarOrden, onCopiarMensaje,
   const enviada = !!enviadaEn && !isNaN(enviadaEn.getTime());
   const horaEnv = enviada ? enviadaEn.toLocaleTimeString("es-PA", { hour: "numeric", minute: "2-digit" }) : "";
   return (
-    <div className="bg-white rounded-lg border border-gray-200 shadow-sm px-4 py-3 mb-3">
+    <div className="bg-white mf-tarj px-4 py-3 mb-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold" style={ { color: "#001E62" } }>Instalación</h2>
         <span
@@ -16128,7 +16152,7 @@ function ClienteDetalle({
   const mostrarInst = !cliente.fechaInstalacion && !cliente.cancelado && !cliente.penalizado && !!onGuardarOrden;
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl xl:max-w-none">
       <button onClick={onVolver} className="text-xs font-medium mb-4" style={ { color: "#0072CE" } }>
         {volverLabel || "← Volver a Clientes"}
       </button>
@@ -16352,8 +16376,8 @@ function ClienteDetalle({
         </div>
       )}
 
-      <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 mb-3">
-        <h2 className="text-sm font-semibold mb-1.5" style={ { color: "#001E62" } }>Venta</h2>
+      <div className="xl:columns-2 xl:gap-4">
+      <TarjetaA icono="🧾" titulo="Venta">
         {(() => {
           const r = resumenPagoCliente(cliente);
           const filaH = (k, v, i) => (
@@ -16391,7 +16415,7 @@ function ClienteDetalle({
             </React.Fragment>
           ));
         })()}
-      </div>
+      </TarjetaA>
 
       {(() => {
         const tieneTel = !!String(cliente.telefono || "").replace(/\D/g, "");
@@ -16444,13 +16468,13 @@ function ClienteDetalle({
           }
         }
         return (
-          <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 mb-3">
-            <h2 className="text-sm font-semibold mb-1.5" style={ { color: "#001E62" } }>Contacto</h2>
+          <TarjetaA icono="📞" titulo="Contacto">
             {tieneTel && (
             <div className="flex items-center justify-between gap-3 py-1 text-sm">
               <span style={ { color: "#5A6680" } }>WhatsApp</span>
               <span className="font-medium flex items-center gap-1.5" style={ { color: "#111827" } }>
                 {cliente.telefono}
+                <BotonCopiarNum tel={cliente.telefono} />
                 <a href={`https://wa.me/${telefonoWhatsapp(cliente.whatsapp || cliente.telefono)}`} onClick={(e) => { e.preventDefault(); onRegistrarContacto && onRegistrarContacto(cliente, "whatsapp", "", (mostrarInst ? "instalacion" : (cliente.fechaInstalacion && cliente.f1_estado !== "pagada" ? "cobro" : "seguimiento"))); window.location.href = `https://wa.me/${telefonoWhatsapp(cliente.whatsapp || cliente.telefono)}`; }} aria-label="Escribirle por WhatsApp" className="inline-flex items-center justify-center rounded-md text-sm" style={ { minWidth: 34, minHeight: 30, background: "#E3EDFA", textDecoration: "none" } }>💬</a>
                 <a href={`tel:+507${String(cliente.telefono).replace(/\D/g, "").slice(-8)}`} onClick={() => onRegistrarContacto && onRegistrarContacto(cliente, "llamada", "", (mostrarInst ? "instalacion" : (cliente.fechaInstalacion && cliente.f1_estado !== "pagada" ? "cobro" : "seguimiento")))} aria-label="Llamar" className="inline-flex items-center justify-center rounded-md text-sm" style={ { minWidth: 34, minHeight: 30, background: "#E3EDFA", textDecoration: "none" } }>📞</a>
               </span>
@@ -16463,69 +16487,49 @@ function ClienteDetalle({
               </div>
             ))}
             {filaBarrio}
-          </div>
+          </TarjetaA>
         );
       })()}
 
       <TarjetaApareceComoContacto lista={apareceComoContacto([cliente.telefono], { hogarId: cliente.id }, todosClientes, todosMoviles)} onAbrirHogar={onAbrirHogar} onAbrirMovil={onVerMovil} />
 
       {(movilesDelTitular || []).length > 0 && (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 mb-3">
-          <h2 className="text-sm font-semibold mb-1.5" style={ { color: "#001E62" } }>Líneas móviles del titular</h2>
+        <TarjetaA icono="📱" titulo="Líneas móviles del titular">
           {movilesDelTitular.map((m, i) => (
             <div key={m.id} className="flex items-center justify-between gap-3 py-2 text-sm" style={ { borderTop: i ? "1px solid #EEF2F9" : "none" } }>
               <button type="button" onClick={() => onVerMovil && onVerMovil(m)} className="text-left font-medium underline min-w-0 truncate" style={ { color: "#0072CE" } }>{tituloEs(m.nombre || "")}</button>
-              <span className="inline-flex items-center gap-2 shrink-0" style={ { color: "#5A6680" } }>{m.telefono}<BotonWaChico tel={m.telefono} /></span>
+              <span className="inline-flex items-center gap-2 shrink-0" style={ { color: "#5A6680" } }>{m.telefono}<NumeroAcciones tel={m.telefono} /></span>
             </div>
           ))}
-        </div>
+        </TarjetaA>
       )}
 
 
       {notasPropias && (
-        <div className="mb-4">
-          <button
-            type="button"
-            onClick={() => setVerObs(!verObs)}
-            aria-expanded={verObs}
-            className="w-full flex items-center justify-between bg-white rounded-lg border border-gray-200 shadow-sm px-4 text-sm font-semibold"
-            style={ { color: "#001E62", minHeight: 44 } }
-          >
-            <span>Observaciones</span>
-            <span style={ { color: "#5A6680" } }>{verObs ? "▴" : "▾"}</span>
-          </button>
-          {verObs && (
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 mt-2 text-sm" style={ { whiteSpace: "pre-line" } }>
-              {notasPropias}
-            </div>
-          )}
-        </div>
+        <TarjetaA icono="📝" titulo="Observaciones" accion={<span style={ { color: "#0072CE", fontWeight: 700 } }>{verObs ? "▴" : "▾"}</span>} onClick={() => setVerObs(!verObs)} sinRelleno>
+          {verObs && <div className="text-sm" style={ { whiteSpace: "pre-line", padding: 14 } }>{notasPropias}</div>}
+        </TarjetaA>
       )}
 
-      <h2 className="text-sm font-semibold mb-2" style={ { color: "#001E62" } }>Facturación</h2>
       {cliente.facturas.length === 0 ? (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-5 text-center">
+        <TarjetaA icono="🧾" titulo="Facturación">
+        <div className="text-center">
           <p className="text-sm" style={ { color: "#B45309" } }>
             {cliente.instalacionProgramada
               ? <>Sus facturas aparecen cuando lo marques como <strong>instalado</strong>.</>
               : <>Este cliente está <strong>pendiente de instalación</strong>, todavía no tiene fecha cargada. Editalo para asignarle la fecha de instalación y así empezar a generar sus facturas.</>}
           </p>
         </div>
+        </TarjetaA>
       ) : (
       <div className="flex flex-col gap-2">
         {cliente.facturas.filter((f) => f.n <= 3 && (f.n === 1 || !f.generada || String(f.generada).slice(0, 10) <= fechaLocalISO(new Date()))).map((f) => {
           const estadoFactura = cliente[`f${f.n}_estado`] || "";
           return (
-            <div key={f.n} className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-bold text-sm" style={ { color: "#001E62" } }>{ORDINAL[f.n]} factura</div>
-                  <div className="text-xs" style={ { color: "#5A6680" } }>Vence <strong>{fmtFecha(f.vencimiento)}</strong> · generada {fmtFecha(f.generada)}</div>
-                </div>
-                {(f.n === 1 || estadoFactura === "pagada") && <span className="text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap" style={ estadoFactura === "pagada" ? { background: "#E3EDFA", color: "#001E62" } : { background: "#FFF3DC", color: "#B45309" } }>
+            <TarjetaA key={f.n} icono="🧾" titulo={ORDINAL[f.n] + " factura"} sub={<>Vence <strong>{fmtFecha(f.vencimiento)}</strong> · generada {fmtFecha(f.generada)}</>}
+              accion={(f.n === 1 || estadoFactura === "pagada") ? <span className="text-xs font-bold px-2 py-1 whitespace-nowrap" style={ estadoFactura === "pagada" ? { background: "#fff", color: "#001E62", borderRadius: 6, border: "1px solid #C9DAF2" } : { background: "#FFF3DC", color: "#B45309", borderRadius: 6, border: "1px solid #B45309" } }>
                   {estadoFactura === "pagada" ? "✓ Pagada" : "⏳ Pendiente"}
-                </span>}
-              </div>
+                </span> : null}>
               {f.n === 1 && <div className="text-xs font-semibold mt-1.5" style={ { color: "#001E62" } }>💰 Esta cuenta para tu comisión</div>}
               {estadoFactura === "pagada" ? (
                 <div className="flex items-center justify-between gap-2 mt-2">
@@ -16542,14 +16546,13 @@ function ClienteDetalle({
                   Marcar como pagada
                 </button>
               )}
-
-            </div>
+            </TarjetaA>
           );
         })}
         {(() => {
           const hoyF = fechaLocalISO(new Date());
           const prox = cliente.facturas.find((f) => f.n > 1 && f.n <= 3 && f.generada && String(f.generada).slice(0, 10) > hoyF);
-          return prox ? <div className="text-xs" style={ { color: "#5A6680" } }>Próxima: {ORDINAL[prox.n]} factura, se genera el {fmtFecha(prox.generada)}.</div> : null;
+          return prox ? <div className="text-xs mb-4" style={ { color: "#5A6680" } }>Próxima: {ORDINAL[prox.n]} factura, se genera el {fmtFecha(prox.generada)}.</div> : null;
         })()}
       </div>
       )}
@@ -16564,8 +16567,7 @@ function ClienteDetalle({
         const espera = cicloHogarEspera(cliente);
         const chipM = (t, bg, col) => <span className="inline-block text-xs font-medium rounded-full px-2.5 py-0.5 whitespace-nowrap" style={ { background: bg, color: col } }>{t}</span>;
         return (
-          <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 mt-3 mb-3">
-            <h2 className="text-sm font-semibold mb-1" style={ { color: "#001E62" } }>Mensajes</h2>
+          <TarjetaA icono="💬" titulo="Mensajes">
             <CicloHogarConfirmar cliente={cliente} onConfirmar={onConfirmarCiclo} />
             {ms.map((m, i) => {
               const key = cliente.id + m.key;
@@ -16573,7 +16575,7 @@ function ClienteDetalle({
               const estado = m.enviado ? chipM("✓ Enviado", "#E3EDFA", "#001E62")
                 : espera ? chipM("Retenido · confirma el ciclo", "#F1F4F9", "#4A5878")
                 : m.pendienteHoy ? chipM(String(m.triggerDate).slice(0, 10) === fechaLocalISO(new Date()) ? "Toca hoy" : "Listo para enviar", "#E3EDFA", "#0072CE")
-                : chipM("Programado · " + fmtFechaDia(String(m.triggerDate).slice(0, 10)), "#F1F4F9", "#4A5878");
+                : chipM("🗓 Programado · " + fmtFechaDia(String(m.triggerDate).slice(0, 10)), "#F1F4F9", "#4A5878");
               return (
                 <div key={m.key} className="py-2" style={ { borderTop: i ? "1px solid #EEF2F9" : "none" } }>
                   <div className="flex items-center justify-between gap-2">
@@ -16594,7 +16596,7 @@ function ClienteDetalle({
                 </div>
               );
             })}
-          </div>
+          </TarjetaA>
         );
       })()}
 
@@ -16629,11 +16631,8 @@ function ClienteDetalle({
         if (lista.length === 0 && eventos.length === 0) return null;
         const mostrar = verTodosContactos ? lista : lista.slice(0, 5);
         return (
-          <div className="mt-6">
-            <button type="button" onClick={() => setVerHist(!verHist)} aria-expanded={verHist} className="w-full flex items-center justify-between bg-white rounded-lg border border-gray-200 shadow-sm px-4 text-sm font-semibold" style={ { color: "#001E62", minHeight: 44 } }>
-              <span>Historial</span><span style={ { color: "#5A6680" } }>{verHist ? "▴" : "▾"}</span>
-            </button>
-            {verHist && <div className="bg-white rounded-lg border border-gray-200 shadow-sm px-4 mt-2">
+          <TarjetaA icono="🕘" titulo="Historial" accion={<span style={ { color: "#0072CE", fontWeight: 700 } }>{verHist ? "▴" : "▾"}</span>} onClick={() => setVerHist(!verHist)} sinRelleno>
+            {verHist && <div className="px-4">
               {eventos.map(([k, v], i) => (
                 <div key={k} className="flex justify-between gap-3 py-2 text-sm" style={ { borderTop: i ? "1px solid #EEF2F9" : "none" } }>
                   <span style={ { color: "#5A6680" } }>{k}</span>
@@ -16650,9 +16649,10 @@ function ClienteDetalle({
                 <button type="button" onClick={() => setVerTodosContactos(!verTodosContactos)} className="w-full text-xs font-bold py-3" style={ { color: "#0072CE", borderTop: "1px solid #EEF2F9" } }>{verTodosContactos ? "Ver menos" : "Ver todos (" + lista.length + ")"}</button>
               )}
             </div>}
-          </div>
+          </TarjetaA>
         );
       })()}
+      </div>
     </div>
   );
 }
@@ -16824,18 +16824,14 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
       <span className="text-right" style={ { color: "#111827" } }>{v}</span>
     </div>
   ));
-  const tarjeta = (titulo, hijos) => (
-    <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 mb-3">
-      <h2 className="text-sm font-semibold mb-1.5" style={ { color: "#001E62" } }>{titulo}</h2>
-      {hijos}
-    </div>
-  );
+  const ICONO_TARJ = { "Venta": "🧾", "Facturación": "🧾", "Titular del Hogar": "🏠", "Match Digital": "🤝", "Contacto": "📞", "Mensajes": "💬" };
+  const tarjeta = (titulo, hijos) => <TarjetaA icono={ICONO_TARJ[titulo] || "📋"} titulo={titulo}>{hijos}</TarjetaA>;
   const botonCls = "block w-full text-center text-sm font-bold rounded-lg mt-2";
   const botonEstilo = { minHeight: 40, lineHeight: "37px", border: "1.5px solid #001E62", background: "#fff", color: "#001E62" };
   const elegirCiclo = (n) => confirmarAccion(null, `¿Confirmas que en Tigo el ciclo de ${c.nombre} es el ${pad(n)}?`, () => { onEditar(c.id, { cicloConfirmado: true, cicloManual: n === (movilFechasPrimeraFactura({ ...c, cicloManual: null }) || {}).ciclo ? null : n }); }, { si: "✓ Sí, es ese ciclo" });
   const hayContacto = extras.length > 0 || !!c.barrio || !!c.correo;
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl xl:max-w-none">
       <button type="button" onClick={onVolver} className="text-xs font-medium mb-4" style={ { color: "#0072CE" } }>{volverLabel || "← Volver a Clientes"}</button>
       <div className="flex items-center justify-between gap-2 mb-1">
         <h1 className="text-2xl font-semibold break-words min-w-0">{c.nombre}</h1>
@@ -16855,8 +16851,9 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
         <a href={`https://wa.me/${numWa}`} onClick={irWa(`https://wa.me/${numWa}`)} className="w-full mb-3 flex items-center justify-center text-sm font-bold rounded-lg text-white" style={ { minHeight: 44, background: "#128C4A" } }>💬 Escribirle por WhatsApp</a>
       )}
 
+      <div className="xl:columns-2 xl:gap-4">
       {tarjeta("Venta", filas([
-        ["Línea Tigo", c.telefono || "—"],
+        ["Línea Tigo", c.telefono ? <span className="inline-flex items-center gap-2">{c.telefono}<NumeroAcciones tel={c.telefono} /></span> : "—"],
         ["Tipo de venta", etiquetaTipoMovil(tipo)],
         c.esPortabilidad && ["Portabilidad", "Sí"],
         ["Activación", fechaActivacionMovil(c) ? fmtFechaDia(fechaActivacionMovil(c)) : "—"],
@@ -16903,7 +16900,7 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
             <>
               {filas([
                 ["Nombre", <button type="button" onClick={() => onAbrirHogar && onAbrirHogar(dueñoHogar)} className="font-medium underline text-right" style={ { color: "#0072CE" } }>{dueñoHogar.nombre}</button>],
-                !!dueñoHogar.telefono && ["Teléfono", <span className="inline-flex items-center gap-2">{dueñoHogar.telefono}<BotonWaChico tel={dueñoHogar.telefono} /></span>],
+                !!dueñoHogar.telefono && ["Teléfono", <span className="inline-flex items-center gap-2">{dueñoHogar.telefono}<NumeroAcciones tel={dueñoHogar.telefono} /></span>],
                 ["Instalación", dueñoHogar.fechaInstalacion ? chip("Instalado · " + fmtFecha(dueñoHogar.fechaInstalacion), VERDE) : chip(dueñoHogar.instalacionProgramada ? "Programada · " + fmtFecha(dueñoHogar.instalacionProgramada) : "Sin instalar", AMBAR)],
                 ["1ra factura Hogar", dueñoHogar.f1_estado === "pagada" ? chip("Pagada", VERDE) : chip("Pendiente", AMBAR)],
               ])}
@@ -16976,7 +16973,7 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
               : c.titularNombre
                 ? <span>{c.titularNombre}</span>
                 : <button type="button" onClick={() => onEditarForm && onEditarForm(c)} className="font-medium text-right" style={ { color: "#0072CE" } }>Añadir nombre</button>],
-            !!c.titularTelefono && ["Teléfono", <span className="inline-flex items-center gap-2">{c.titularTelefono}<BotonWaChico tel={c.titularTelefono} /></span>],
+            !!c.titularTelefono && ["Teléfono", <span className="inline-flex items-center gap-2">{c.titularTelefono}<NumeroAcciones tel={c.titularTelefono} /></span>],
             !!dueñoHogar && ["Instalación", dueñoHogar.fechaInstalacion ? chip("Instalado · " + fmtFecha(dueñoHogar.fechaInstalacion), VERDE) : chip(dueñoHogar.instalacionProgramada ? "Programada · " + fmtFecha(dueñoHogar.instalacionProgramada) : "Sin instalar", AMBAR)],
             !!dueñoHogar && ["1ra factura Hogar", dueñoHogar.f1_estado === "pagada" ? chip("Pagada", VERDE) : chip("Pendiente", AMBAR)],
             !!c.titularCedula && ["Cédula (informativa)", c.titularCedula],
@@ -16995,7 +16992,7 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
       <TarjetaApareceComoContacto lista={apareceComoContacto([c.telefono, c.whatsapp], { movilId: c.id }, hogarClientes, movilesTodos)} onAbrirHogar={onAbrirHogar} onAbrirMovil={onAbrirMovil} />
 
       {hayContacto && tarjeta("Contacto", filas([
-        extras.length > 0 && [extras.length > 1 ? "Teléfonos extra" : "Teléfono extra", <span className="inline-flex flex-col items-end gap-1">{extras.map((t) => <span key={t} className="inline-flex flex-col items-end"><span className="inline-flex items-center gap-2">{t}<BotonWaChico tel={t} /><BotonLlamarChico tel={t} /></span><EtiquetaNumero tel={t} clientes={hogarClientes} moviles={movilesTodos} excluir={{ movilId: c.id }} onAbrirHogar={onAbrirHogar} onAbrirMovil={onAbrirMovil} /></span>)}</span>],
+        extras.length > 0 && [extras.length > 1 ? "Teléfonos extra" : "Teléfono extra", <span className="inline-flex flex-col items-end gap-1">{extras.map((t) => <span key={t} className="inline-flex flex-col items-end"><span className="inline-flex items-center gap-2">{t}<NumeroAcciones tel={t} /><BotonLlamarChico tel={t} /></span><EtiquetaNumero tel={t} clientes={hogarClientes} moviles={movilesTodos} excluir={{ movilId: c.id }} onAbrirHogar={onAbrirHogar} onAbrirMovil={onAbrirMovil} /></span>)}</span>],
         !!c.correo && ["Correo del cliente", c.correo],
         !!c.barrio && ["Barrio", c.barrio],
       ]))}
@@ -17066,6 +17063,7 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
           </div>
         ));
       })()}
+      </div>
     </div>
   );
 }
@@ -17809,7 +17807,7 @@ function ClientesMovilPanel({ clientesMovil, onAgregar, onEditar, onEliminar, me
           const resumenMes = esquemaNuevo(m.key) && !filtrando ? resumenMovilesNuevo(delMes, false) : null;
           const abierto = true;
           return (
-            <div key={m.key} className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+            <div key={m.key} className="bg-white mf-tarj overflow-hidden">
               <button
                 type="button"
                 className="w-full px-4 py-3 text-left cursor-default"
