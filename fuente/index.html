@@ -5219,10 +5219,10 @@ function App() {
           {tab === "dashboard" && (
             <div className="px-3 pb-4">
               <div className="flex items-center gap-1.5">
-              <div className="flex-1 min-w-0 flex items-center gap-0 rounded-lg px-0.5" style={ { background: "rgba(255,255,255,0.10)" } }>
-                <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, -1))} aria-label="Período anterior" className="shrink-0" style={ { width: 24, height: 36, color: "#fff", background: "transparent", border: 0, fontSize: 20 } }>‹</button>
+              <div className="flex-1 min-w-0 flex items-center gap-1 rounded-lg px-1" style={ { background: "rgba(255,255,255,0.10)" } }>
+                <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, -1))} aria-label="Período anterior" className="shrink-0" style={ { width: 30, height: 36, color: "#fff", background: "transparent", border: 0, fontSize: 20 } }>‹</button>
                 <div className="relative flex-1 min-w-0 text-center flex items-center justify-center" style={ { height: 36 } }>
-                  <span className="text-white text-sm font-bold truncate block" style={ { pointerEvents: "none" } }>{mesLabel(periodoDash).replace(new RegExp("\\s*" + new Date().getFullYear() + "$"), "")} ▾</span>
+                  <span className="text-white text-sm font-bold truncate block" style={ { pointerEvents: "none" } }>📅 {mesLabel(periodoDash).replace(new RegExp("\\s*" + new Date().getFullYear() + "$"), "")} ▾</span>
                   <select
                     value={periodoDash}
                     onChange={(e) => {
@@ -5242,7 +5242,6 @@ function App() {
                 </div>
                 <button type="button" onClick={() => setPeriodoDash((p) => sumarMesClave(p, 1))} disabled={periodoDash === periodoActualApp} aria-label="Período siguiente" className="shrink-0" style={ { width: 24, height: 36, color: "#fff", background: "transparent", border: 0, fontSize: 20, opacity: periodoDash === periodoActualApp ? 0.3 : 1 } }>›</button>
               </div>
-              <button type="button" onClick={() => setMostrarBuscador(true)} aria-label="Buscar cliente" title="Buscar cliente" className="shrink-0 flex items-center justify-center rounded-lg" style={ { width: 38, height: 38, color: "#fff", background: "rgba(255,255,255,0.10)", border: 0 } }><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg></button>
               </div>
               {periodoDash !== periodoActualApp && (
                 <button type="button" onClick={() => setPeriodoDash(periodoActualApp)} className="w-full text-xs font-bold mt-1.5" style={ { color: "#FFD27A", background: "transparent", border: 0, minHeight: 28 } }>↩ Volver al mes actual</button>
@@ -5251,8 +5250,8 @@ function App() {
           )}
           <nav className="flex flex-col gap-1 px-3 pt-3 md:pt-0">
             {navItems.map((item) => (
+              <div key={item.key} className="relative">
               <button
-                key={item.key}
                 onClick={() => {
                   if (item.key === "nuevo" && !editingId) resetForm();
                   if (item.key === "clientes" && tab !== "clientes") setFiltrosClientes((prev) => (prev.modoVerTodos ? { ...prev, modoVerTodos: false, filtroEstado: "" } : prev));
@@ -5270,6 +5269,10 @@ function App() {
                   </span>
                 )}
               </button>
+              {item.key === "clientes" && (
+                <button type="button" onClick={() => setMostrarBuscador(true)} aria-label="Buscar cliente" title="Buscar cliente" className="absolute flex items-center justify-center rounded-lg" style={ { right: 6, top: 4, width: 34, height: 34, color: "#fff", background: "rgba(255,255,255,0.12)", border: 0 } }><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg></button>
+              )}
+              </div>
             ))}
             <button
               onClick={() => setMostrarSelectorNuevo(true)}
