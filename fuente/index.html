@@ -3650,7 +3650,7 @@ function App() {
 
   const stats = useMemo(() => {
     const total = clientes.filter((c) => !clienteExcluido(c)).length;
-    const alHoy = alertasPorCliente.length + alertasMovilPendientes(convergencias).length;
+    const alHoy = alertasPorCliente.filter((a) => !a.cliente.sinCobroMsg).length + alertasMovilPendientes(convergencias).filter((a) => !a.cliente.sinCobroMsg).length;
     const proximos7 = clientesCalc.filter((c) =>
       c.facturas.some((f) =>
         f.milestones.some((m) => !m.enviado && daysFromToday(m.triggerDate) > 0 && daysFromToday(m.triggerDate) <= 7)
@@ -5757,6 +5757,7 @@ function App() {
         {tab === "detalle" && (
           <ClienteDetalle
             cliente={clienteDetalle}
+            onSilenciar={(id, patch) => actualizarClientes((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))}
             todosClientes={clientes}
             todosMoviles={convergencias}
             onAbrirHogar={(h) => { setClienteDetalleId(h.id); try { window.scrollTo(0, 0); } catch (e) {} }}
@@ -9348,7 +9349,7 @@ function mensajeVentaReferido(nombre) {
 // Calcula qué clientes y números tocan hoy. Sin anotaciones: se apoya en lo que ya está guardado.
 function calcularVentasHoy(clientes, convergencias, ahoraMs) {
   const hoyISO = fechaLocalISO(new Date(ahoraMs));
-  const lista = (clientes || []).filter((c) => !c.cancelado && !c.penalizado && c.fechaInstalacion && c.f1_estado === "pagada");
+  const lista = (clientes || []).filter((c) => !c.cancelado && !c.penalizado && !c.sinVentaMsg && c.fechaInstalacion && c.f1_estado === "pagada");
   // clientes por barrio (para "zona con N clientes tuyos")
   const porBarrio = {};
   (clientes || []).forEach((c) => {
@@ -9548,7 +9549,7 @@ function calcularVentasHoy(clientes, convergencias, ahoraMs) {
   (convergencias || []).forEach((m) => {
     const tipo = tipoClienteMovil(m);
     if (tipo !== "pospago" && tipo !== "matchdigital" && tipo !== "convergencia") return;
-    if (m.cancelado || m.penalizado) return;
+    if (m.cancelado || m.penalizado || m.sinVentaMsg) return;
     if (tipo === "matchdigital" && !m.matchConfirmado) return;
     if (m.f1_estado !== "pagada" || !m.f1_pagadaEn) return;
     const tel = m.whatsapp || m.telefono;
@@ -9838,6 +9839,33 @@ function ListaMisReferidos({ clientes, convergencias }) {
         </div>
       ))}
     </div>
+  );
+}
+
+// Silenciar tipos de mensaje automáticos de un cliente (se apagan/prenden uno a uno).
+function SilenciarMensajes({ c, conInstalacion, onCambiar }) {
+  const tipos = [
+    { campo: "sinCobroMsg", ico: "💵", nombre: "Cobros" },
+    { campo: "sinVentaMsg", ico: "💬", nombre: "Ventas" },
+    ...(conInstalacion ? [{ campo: "sinInstMsg", ico: "🔧", nombre: "Instalación" }] : []),
+  ];
+  const apagados = tipos.filter((t) => c[t.campo]).length;
+  return (
+    <TarjetaA icono={apagados ? "🔕" : "🔔"} titulo="Mensajes automáticos" sub={apagados ? apagados + (apagados === 1 ? " tipo silenciado" : " tipos silenciados") : "Se le envían todos"}>
+      <div className="flex flex-wrap gap-2">
+        {tipos.map((t) => {
+          const off = !!c[t.campo];
+          return (
+            <button key={t.campo} type="button" onClick={() => onCambiar({ [t.campo]: !off })} aria-pressed={off}
+              className="text-sm font-bold rounded-lg px-3 flex items-center gap-1.5"
+              style={ off ? { minHeight: 44, background: "#001E62", color: "#FFD100", border: "1.5px solid #001E62" } : { minHeight: 44, background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } }>
+              <span aria-hidden="true">{off ? "🔕" : t.ico}</span>{t.nombre}{off ? " · silenciado" : ""}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs mt-2" style={ { color: "#5A6680" } }>Toca para silenciar o volver a activar ese tipo de mensaje.</p>
+    </TarjetaA>
   );
 }
 
@@ -16084,6 +16112,7 @@ function BloqueInstalacionProgramada({ cliente, onGuardarOrden, onCopiarMensaje,
 
 function ClienteDetalle({
   cliente,
+  onSilenciar,
   movilesDelTitular,
   onVerMovil,
   todosClientes,
@@ -16564,6 +16593,8 @@ function ClienteDetalle({
         const espera = cicloHogarEspera(cliente);
         const chipM = (t, bg, col) => <span className="inline-block text-xs font-medium rounded-full px-2.5 py-0.5 whitespace-nowrap" style={ { background: bg, color: col } }>{t}</span>;
         return (
+          <React.Fragment>
+          {onSilenciar && <SilenciarMensajes c={cliente} conInstalacion onCambiar={(p) => onSilenciar(cliente.id, p)} />}
           <TarjetaA icono="💬" titulo="Mensajes">
             <CicloHogarConfirmar cliente={cliente} onConfirmar={onConfirmarCiclo} />
             {ms.map((m, i) => {
@@ -16594,6 +16625,7 @@ function ClienteDetalle({
               );
             })}
           </TarjetaA>
+          </React.Fragment>
         );
       })()}
 
@@ -16993,6 +17025,8 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
         !!c.correo && ["Correo del cliente", c.correo],
         !!c.barrio && ["Barrio", c.barrio],
       ]))}
+
+      <SilenciarMensajes c={c} onCambiar={(p) => onEditar(c.id, p)} />
 
       {nuevo && !pagada && !!c.telefono && !!fch && !vencidoPlazo && tarjeta("Mensajes", (
         <div>
