@@ -2130,7 +2130,8 @@ function textoInstalacion(c) {
   const f = c.instalacionProgramada || "";
   const franja = c.franjaInstalacion ? franjaCorta(c.franjaInstalacion) : "";
   const saludo = `${saludoSegunHora()} ${primerNombre(c)}, le escribe José Severino de Tigo.`;
-  if (f === hoy || f === manana) {
+  // El recordatorio corto solo si ya se le avisó antes; el primer aviso lleva siempre la confirmación completa.
+  if ((f === hoy || f === manana) && c.instalacionEnviadaEn) {
     const dia = f === hoy ? "hoy" : "mañana";
     const datos = [
       plan && `• Plan: ${plan}`,
@@ -2150,7 +2151,10 @@ ${pendiente}
 
 Cuando terminen me avisa para confirmar que todo quedó bien. ¡Gracias!`;
   }
-  const cuando = `${fmtFechaInstalacionLarga(f)}${franja ? ", de " + franja : ""}`;
+  const fechaLarga = `${fmtFechaInstalacionLarga(f)}${franja ? ", de " + franja : ""}`;
+  const frasePrincipal = f === hoy || f === manana
+    ? `Su instalación es *${f === hoy ? "hoy" : "mañana"}, ${fechaLarga}*.`
+    : `Su fecha de instalación es el *${fechaLarga}*.`;
   const tieneMonto = c.montoMensual !== "" && c.montoMensual != null && Number(c.montoMensual) > 0;
   const datos = [
     `• Cuenta a nombre de: ${tituloEs(c.nombre)}`,
@@ -2162,7 +2166,7 @@ Cuando terminen me avisa para confirmar que todo quedó bien. ¡Gracias!`;
     tels && `• Teléfonos de contacto: ${tels}`,
     b.correo && `• Correo: ${b.correo}`,
   ].filter(Boolean).join("\n");
-  return `${saludoSegunHora()} ${primerNombre(c)}. Soy José Severino de Tigo Panamá. Su fecha de instalación es el *${cuando}*.
+  return `${saludoSegunHora()} ${primerNombre(c)}. Soy José Severino de Tigo Panamá. ${frasePrincipal}
 
 Le confirmo los datos de su *servicio residencial*:
 ${datos}
