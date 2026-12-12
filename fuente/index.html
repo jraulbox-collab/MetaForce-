@@ -7342,6 +7342,73 @@ function elegirIdeas(rutas, ronda) {
 
 // ---- Tarjetas del Dashboard: Barrios y Prospectos (azul y gris; nada depende del rojo/verde) ----
 // Tarjeta estándar de MetaForce (guía de estilo): franja azul clara arriba con icono, título, subtítulo y acción.
+// ---------- Explicación del prorrateo (botón discreto en la ficha, 1ra factura) ----------
+// "Primer mes" = desde la instalación/activación hasta un día antes del mismo día del mes siguiente;
+// lo que pasa de ahí hasta el fin de lo cubierto son los días adicionales (así lo cuenta el cliente).
+function diasEntreISO(a, b) {
+  return Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 86400000);
+}
+function partesProrrateo(inicio, cubreHasta) {
+  if (!inicio || !cubreHasta) return null;
+  const [y, m, d] = inicio.split("-").map(Number);
+  const finPrimerMes = addDays(toISO(new Date(y, m, Math.min(d, daysInMonth(y, m)))), -1);
+  const extra = diasEntreISO(finPrimerMes, cubreHasta);
+  if (!(extra > 0)) return null;
+  return { finPrimerMes, extra, total: diasEntreISO(inicio, cubreHasta) + 1 };
+}
+function armarExplicacionProrrateo({ c, servicio, hecho, inicio, cubreHasta, abono, siguiente }) {
+  const p = partesProrrateo(inicio, cubreHasta);
+  if (!p) return "";
+  const dias = p.extra === 1 ? "1 día" : p.extra + " días";
+  return [
+    `${saludoSegunHora()}, ${primerNombre(c)}. Le explico la primera factura de su *${servicio}* 👇`,
+    `${hecho} el ${fmtFechaLarga(inicio)}.`,
+    `✅ Del ${fmtFechaLarga(inicio)} al ${fmtFechaLarga(p.finPrimerMes)}: su primer mes\n➕ Y le cubre hasta el *${fmtFechaLarga(cubreHasta)}: ${dias} más*\n📅 En total: *${p.total} días de servicio*`,
+    `Esta primera factura incluye el *prorrateo* (${p.extra === 1 ? "ese día adicional" : "esos días adicionales"}), por eso sale más alta: trae *un mes y ${dias}*.`,
+    abono ? "Su abono *ya está descontado*: lo que le aparece es *solo la diferencia* por pagar." : "",
+    siguiente || "La siguiente ya viene *normal*.",
+    "¿Me explico bien?",
+  ].filter(Boolean).join("\n\n");
+}
+function explicacionProrrateoHogar(c) {
+  const cubre = vencimientoPrimeraFacturaHogar(c);
+  if (!c.fechaInstalacion || !cubre) return "";
+  const sale = addDays(cubre, 1);
+  const ciclo = parseInt(c.cicloFacturacion, 10) || null;
+  const hasta = addDays(ciclo ? addMonthsKeepDay(sale, 1, ciclo) : addDays(sale, 30), -1);
+  return armarExplicacionProrrateo({
+    c, servicio: "servicio residencial", hecho: "Le instalamos", inicio: c.fechaInstalacion, cubreHasta: cubre, abono: true,
+    siguiente: `La siguiente ya viene *normal*: sale el ${fmtFechaLarga(sale)} y tiene hasta el *${fmtFechaLarga(hasta)}* para pagarla.`,
+  });
+}
+function explicacionProrrateoMovil(c) {
+  const f = movilFechasPrimeraFactura(c);
+  if (!f) return "";
+  return armarExplicacionProrrateo({ c, servicio: "plan pospago", hecho: "Le activamos", inicio: f.activacion, cubreHasta: f.finMes });
+}
+function BotonExplicarProrrateo({ texto, faltaCiclo }) {
+  const [copiado, setCopiado] = React.useState(false);
+  const [aviso, setAviso] = React.useState(false);
+  if (!texto) return null;
+  function copiar() {
+    if (faltaCiclo) { setAviso(true); setTimeout(() => setAviso(false), 2500); return; }
+    navigator.clipboard?.writeText(texto).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1500); }).catch(() => {});
+  }
+  return (
+    <span className="relative inline-flex">
+      <button type="button" onClick={copiar} aria-label="Copiar explicación del prorrateo" title="Copiar explicación del prorrateo"
+        className="inline-flex items-center justify-center" style={ { width: 36, height: 32, borderRadius: 8, border: "1px solid #C9DAF2", background: "#fff", color: "#001E62", fontWeight: 800 } }>
+        {copiado ? "✓" : (
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" />
+          </svg>
+        )}
+      </button>
+      {aviso && <span role="status" className="absolute right-0 text-xs font-bold whitespace-nowrap" style={ { top: 36, zIndex: 20, background: "#001E62", color: "#fff", borderRadius: 8, padding: "6px 10px" } }>Confirma primero el ciclo</span>}
+    </span>
+  );
+}
+
 function TarjetaA({ icono, titulo, sub, subAviso, accion, urgente, onClick, children, sinRelleno, cls }) {
   const cab = (
     <>
@@ -16557,9 +16624,12 @@ function ClienteDetalle({
           const estadoFactura = cliente[`f${f.n}_estado`] || "";
           return (
             <TarjetaA key={f.n} icono="🧾" titulo={ORDINAL[f.n] + " factura"} sub={<>Vence <strong>{fmtFecha(f.vencimiento)}</strong> · generada {fmtFecha(f.generada)}</>}
-              accion={(f.n === 1 || estadoFactura === "pagada") ? <span className="text-xs font-bold px-2 py-1 whitespace-nowrap" style={ estadoFactura === "pagada" ? { background: "#fff", color: "#001E62", borderRadius: 6, border: "1px solid #C9DAF2" } : { background: "#FFF3DC", color: "#B45309", borderRadius: 6, border: "1px solid #B45309" } }>
+              accion={(f.n === 1 || estadoFactura === "pagada") ? <span className="inline-flex items-center gap-1.5">
+                {f.n === 1 && estadoFactura !== "pagada" && !cliente.cancelado && !cliente.penalizado && <BotonExplicarProrrateo texto={explicacionProrrateoHogar(cliente)} faltaCiclo={cicloHogarPorConfirmar(cliente)} />}
+                <span className="text-xs font-bold px-2 py-1 whitespace-nowrap" style={ estadoFactura === "pagada" ? { background: "#fff", color: "#001E62", borderRadius: 6, border: "1px solid #C9DAF2" } : { background: "#FFF3DC", color: "#B45309", borderRadius: 6, border: "1px solid #B45309" } }>
                   {estadoFactura === "pagada" ? "✓ Pagada" : "⏳ Pendiente"}
-                </span> : null}>
+                </span>
+              </span> : null}>
               {f.n === 1 && <div className="text-xs font-semibold mt-1.5" style={ { color: "#001E62" } }>💰 Esta cuenta para tu comisión</div>}
               {estadoFactura === "pagada" ? (
                 <div className="flex items-center justify-between gap-2 mt-2">
@@ -16858,7 +16928,7 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
     </div>
   ));
   const ICONO_TARJ = { "Venta": "🧾", "Facturación": "🧾", "Titular del Hogar": "🏠", "Match Digital": "🤝", "Contacto": "📞", "Mensajes": "💬" };
-  const tarjeta = (titulo, hijos) => <TarjetaA icono={ICONO_TARJ[titulo] || "📋"} titulo={titulo}>{hijos}</TarjetaA>;
+  const tarjeta = (titulo, hijos, accion) => <TarjetaA icono={ICONO_TARJ[titulo] || "📋"} titulo={titulo} accion={accion}>{hijos}</TarjetaA>;
   const botonCls = "block w-full text-center text-sm font-bold rounded-lg mt-2";
   const botonEstilo = { minHeight: 40, lineHeight: "37px", border: "1.5px solid #001E62", background: "#fff", color: "#001E62" };
   const elegirCiclo = (n) => confirmarAccion(null, `¿Confirmas que en Tigo el ciclo de ${c.nombre} es el ${pad(n)}?`, () => { onEditar(c.id, { cicloConfirmado: true, cicloManual: n === (movilFechasPrimeraFactura({ ...c, cicloManual: null }) || {}).ciclo ? null : n }); }, { si: "✓ Sí, es ese ciclo" });
@@ -16925,7 +16995,7 @@ function FichaClienteMovil({ c, volverLabel, onVolver, onEditarForm, onEditar, o
             <button type="button" onClick={() => confirmarAccion(null, `¿Quitar la confirmación del ciclo de ${c.nombre}?`, () => onEditar(c.id, { cicloConfirmado: false }), { si: "Sí, quitarla" })} className="block w-full text-center text-xs font-semibold mt-2" style={ { color: "#5A6680", minHeight: 32 } }>Quitar confirmación del ciclo</button>
           )}
         </>
-      ))}
+      ), !pagada ? <BotonExplicarProrrateo texto={explicacionProrrateoMovil(c)} faltaCiclo={!c.cicloConfirmado} /> : null)}
 
       {tipo !== "matchdigital" && tarjeta("Titular del Hogar", (
         <>
