@@ -4789,6 +4789,9 @@ function App() {
     try { return JSON.parse(sessionStorage.getItem("mf-cadena") || "null"); } catch (e) { return null; }
   });
   const [resumenCadena, setResumenCadena] = useState(null);
+  // Envío minimizado a una barrita para poder ver la ficha del cliente.
+  const [cadenaMin, setCadenaMin] = useState(false);
+  useEffect(() => { setCadenaMin(false); }, [cadena && cadena.items]);
   const [msgAbiertoI, setMsgAbiertoI] = useState(-1);
   function guardarCadena(c) {
     setCadena(c);
@@ -5004,6 +5007,7 @@ function App() {
   // Toca el nombre en la barra de envío: abre la ficha del cliente y la barra se queda visible.
   function abrirFichaCadena(it) {
     if (!it) return;
+    if (cadena && cadena.items.length > 1) setCadenaMin(true);
     const esMov = it.t === "cm" || (it.t === "v" && (convergencias || []).some((m) => m.id === it.id));
     if (esMov) {
       const m = (convergencias || []).find((x) => x.id === it.id);
@@ -5431,7 +5435,13 @@ function App() {
           ))}
         </div>
       )}
-      {cadena && (cadena.items[cadena.i] || cadena.prev) && ((cadena.items.length === 1 ? (x) => x : (x) => ReactDOM.createPortal(x, document.body))(
+      {cadena && cadenaMin && cadena.items.length > 1 && (
+        <button type="button" onClick={() => setCadenaMin(false)} className="fixed flex items-center justify-between gap-2 rounded-xl text-sm font-extrabold px-3" style={ { zIndex: 50, left: 12, right: 84, bottom: "calc(76px + env(safe-area-inset-bottom))", minHeight: 46, background: "#001E62", color: "#fff", border: "1.5px solid #fff", boxShadow: "0 8px 24px rgba(0,30,98,.35)" } }>
+          <span className="truncate">📤 {cadena.items[cadena.i] ? `Enviando ${cadena.i + 1} de ${cadena.items.length}` : "Envío"}</span>
+          <span className="whitespace-nowrap">↩ Volver al envío</span>
+        </button>
+      )}
+      {cadena && !(cadenaMin && cadena.items.length > 1) && (cadena.items[cadena.i] || cadena.prev) && ((cadena.items.length === 1 ? (x) => x : (x) => ReactDOM.createPortal(x, document.body))(
         <div className={cadena.items.length === 1 ? "fixed z-50 left-3 right-3 rounded-xl p-3" : "fixed inset-0 flex flex-col"} style={ cadena.items.length === 1 ? { bottom: "calc(12px + env(safe-area-inset-bottom))", background: "#001E62", boxShadow: "0 6px 20px rgba(0,30,98,0.4)" } : { zIndex: 9999, background: "#001E62", paddingTop: "calc(16px + env(safe-area-inset-top))", paddingBottom: "calc(16px + env(safe-area-inset-bottom))", paddingLeft: 16, paddingRight: 16 } }>
           {cadena.items.length === 1 ? (
             <React.Fragment>
