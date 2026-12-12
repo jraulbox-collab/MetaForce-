@@ -7524,13 +7524,39 @@ function BotonExplicarProrrateo({ texto, faltaCiclo }) {
 }
 
 // Estadísticas del historial, en páginas que se deslizan de lado. Cada fila abre su lista de clientes.
+// La tarjeta arranca en una página distinta cada vez que se abre la app (o al volver
+// después de 5 minutos o más). Mientras la usas, se queda donde la dejaste.
+const PAGINAS_STATS = 9;
 const memoriaStats = { pag: 0 };
-function EstadisticasTarjeta({ clientes, activos, convergencias, metas, onAbrir }) {
+function avanzarPaginaStats() {
+  let ultima = -1;
+  try { const g = parseInt(localStorage.getItem("mf_stats_pag"), 10); if (g >= 0) ultima = g; } catch (e) {}
+  memoriaStats.pag = (ultima + 1) % PAGINAS_STATS;
+  try { localStorage.setItem("mf_stats_pag", String(memoriaStats.pag)); } catch (e) {}
+}
+avanzarPaginaStats();
+(() => {
+  let oculta = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { oculta = Date.now(); return; }
+    if (!oculta || Date.now() - oculta < 5 * 60 * 1000) return;
+    oculta = 0;
+    avanzarPaginaStats();
+    window.dispatchEvent(new Event("mf-stats-pagina"));
+  });
+})();
+function EstadisticasTarjeta({ clientes, activos, convergencias, metas, onAbrir, diasSemana, modoDia, onModoDia }) {
   const [pag, setPag] = useState(memoriaStats.pag);
   const [detalle, setDetalle] = useState(null); // { titulo, items }
   const [grupo, setGrupo] = useState("plan");
   const pista = useRef(null);
-  useEffect(() => { const el = pista.current; if (el && memoriaStats.pag) el.scrollLeft = memoriaStats.pag * el.clientWidth; }, []);
+  useEffect(() => {
+    const colocar = () => { const el = pista.current; if (el) el.scrollLeft = memoriaStats.pag * el.clientWidth; setPag(memoriaStats.pag); };
+    colocar();
+    const t = setTimeout(colocar, 150); // por si los estilos aún no estaban listos
+    window.addEventListener("mf-stats-pagina", colocar);
+    return () => { clearTimeout(t); window.removeEventListener("mf-stats-pagina", colocar); };
+  }, []);
   const NOM = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
   const hoy = new Date();
   hoy.setHours(0, 0, 0, 0);
@@ -7645,6 +7671,23 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas, onAbrir 
       {filas.map((m, i) => fila(m.k, m.n, m.dias, maxDe(filas, (x) => x.dias), m.dias === null ? "sin datos" : <><b>{d1(m.dias)} d</b> · {m.conDias}</>, colorMes(i), abrirLista("Instalación · " + m.n, delMes(m.k), txtDias)))}
       {nota("Promedio de días desde que registras al cliente hasta que se instala · número de instalaciones con fecha.")}
     </> },
+    { t: modoDia === "ins" ? "📅 Mejor día de instalación" : "📅 Mejor día para vender", c: <>
+      <div className="flex gap-1.5 mb-2">
+        {[["ing", "Ingreso"], ["ins", "Instalación"]].map(([k, n]) => (
+          <button key={k} type="button" aria-pressed={modoDia === k} onClick={() => onModoDia(k)} className="flex-1 rounded-lg text-xs font-bold" style={ { height: 32, background: modoDia === k ? "#001E62" : "#F3F6FB", color: modoDia === k ? "#fff" : "#374151", border: "1px solid " + (modoDia === k ? "#001E62" : "#DFE5EF") } }>{n}</button>
+        ))}
+      </div>
+      <div className="grid gap-1.5 items-end" style={ { gridTemplateColumns: "repeat(7, 1fr)", height: 128 } }>
+        {diasSemana.map((d) => (
+          <button key={d.k} type="button" aria-label={d.nombre + ": " + d.n} onClick={() => setDetalle({ titulo: d.nombre.charAt(0).toUpperCase() + d.nombre.slice(1), items: d.items.map((c) => { const f = modoDia === "ing" ? fechaLocalISO(c.creadoEn) : c.fechaInstalacion; return { c, texto: corta(f) }; }) })} className="flex flex-col items-center justify-end h-full gap-1 text-[11px]" style={ { border: 0, background: "none", padding: 0 } }>
+            <span className="font-bold" style={ { color: d.mejor ? "#0072CE" : "#001E62", whiteSpace: "nowrap" } }>{d.n}{d.mejor ? " ★" : ""}</span>
+            <span className="block w-full rounded-t-md" style={ { height: Math.max(3, (d.n / (maxDe(diasSemana, (x) => x.n) || 1)) * 68) + "%", background: d.mejor ? "#0072CE" : "#001E62" } } />
+            <span style={ { color: "#5A6680" } }>{d.l}</span>
+          </button>
+        ))}
+      </div>
+      {nota((modoDia === "ing" ? "Por fecha de ingreso" : "Por fecha de instalación") + " · últimos 3 ciclos.")}
+    </> },
     { t: "🎯 Metas", c: <>
       {filasMetas.map((m) => (
         <button key={m.k} type="button" onClick={() => setDetalle({ titulo: "Instalados · " + m.n, items: [...m.hogar.map((c) => ({ c, texto: "🏠 $" + (Number(c.montoMensual) || 0).toFixed(2) })), ...m.moviles.map((c) => ({ c, esMovil: true, texto: "📱 $" + (Number(c.montoPlan) || 0).toFixed(2) }))] })} className="grid items-center gap-2 w-full text-left" style={ { gridTemplateColumns: "72px minmax(0,1fr) 88px", minHeight: 24, border: 0, background: "none", padding: 0 } }>
@@ -7694,13 +7737,12 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas, onAbrir 
   const irA = (i) => { const el = pista.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" }); };
   return (
     <>
-    <TarjetaA icono="📈" titulo="Estadísticas" sub={(pag === 1 ? "Hogar y Móvil" : "Hogar") + " · " + (pag + 1) + " de " + paginas.length} sinRelleno>
+    <TarjetaA icono="📈" titulo="Estadísticas" sub={(paginas[pag] && paginas[pag].t.startsWith("🎯") ? "Hogar y Móvil" : "Hogar") + " · " + (pag + 1) + " de " + paginas.length} sinRelleno>
       <div
         ref={pista}
         data-no-swipe
-        className="flex"
-        style={ { overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } }
-        onScroll={(e) => { const el = e.currentTarget; const i = Math.round(el.scrollLeft / (el.clientWidth || 1)); if (i !== pag) { memoriaStats.pag = i; setPag(i); } }}
+        style={ { display: "flex", overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } }
+        onScroll={(e) => { const el = e.currentTarget; const i = Math.round(el.scrollLeft / (el.clientWidth || 1)); if (i !== pag && el.clientWidth) { memoriaStats.pag = i; setPag(i); } }}
       >
         {paginas.map((p) => (
           <div key={p.t} style={ { flex: "0 0 100%", minWidth: 0, boxSizing: "border-box", padding: "12px 14px 4px", scrollSnapAlign: "start", scrollSnapStop: "always" } }>
@@ -8812,7 +8854,7 @@ function BarriosPantalla({ clientes, clientesMovil, onVolver, onVerCliente, ajus
 }
 
 // Tarjetas del Dashboard que se pueden ordenar. La de comisión nunca se esconde.
-const ORDEN_DASHBOARD_BASE = ["dinero", "cobro", "comision", "metas", "instalaciones", "stats", "planes", "barrios", "prospectos", "dia", "ventas"];
+const ORDEN_DASHBOARD_BASE = ["dinero", "cobro", "comision", "metas", "instalaciones", "stats", "planes", "barrios", "prospectos", "ventas"];
 function ordenDashboardNormal(cfg) {
   const o = cfg && Array.isArray(cfg.orden) ? cfg.orden.filter((id, i, a) => ORDEN_DASHBOARD_BASE.includes(id) && a.indexOf(id) === i) : [];
   // Una tarjeta que todavía no estaba guardada se coloca justo después de la que le
@@ -8826,7 +8868,7 @@ function ordenDashboardNormal(cfg) {
   return o;
 }
 // Columna de cada tarjeta en pantallas anchas (0 = izquierda, 1 = derecha).
-const COLS_DASHBOARD_BASE = { stats: 0, comision: 0, cobro: 0, instalaciones: 0, prospectos: 0, dinero: 1, metas: 1, planes: 1, barrios: 1, dia: 1, ventas: 1 };
+const COLS_DASHBOARD_BASE = { stats: 0, comision: 0, cobro: 0, instalaciones: 0, prospectos: 0, dinero: 1, metas: 1, planes: 1, barrios: 1, ventas: 1 };
 function colsDashboardNormal(cfg) {
   const c = cfg && cfg.cols && typeof cfg.cols === "object" ? cfg.cols : {};
   const out = {};
@@ -10829,7 +10871,7 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
   }
   const diasSemana = useMemo(() => {
     const periodos = [periodoVisto, sumarMesClave(periodoVisto, -1), sumarMesClave(periodoVisto, -2)];
-    const cuenta = [0, 0, 0, 0, 0, 0, 0];
+    const porDia = [[], [], [], [], [], [], []];
     clientes.forEach((c) => {
       let d;
       if (modoMejorDia === "ing") {
@@ -10844,7 +10886,7 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
         if (!clienteCuentaParaComision(c)) return;
         d = new Date(c.fechaInstalacion + "T00:00:00").getDay();
       }
-      if (!Number.isNaN(d)) cuenta[d] += 1;
+      if (!Number.isNaN(d)) porDia[d].push(c);
     });
     const base = [
       { k: 1, l: "L", nombre: "lunes" },
@@ -10854,12 +10896,10 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
       { k: 5, l: "V", nombre: "viernes" },
       { k: 6, l: "S", nombre: "sábado" },
       { k: 0, l: "D", nombre: "domingo" },
-    ].map((d) => ({ ...d, n: cuenta[d.k] }));
+    ].map((d) => ({ ...d, n: porDia[d.k].length, items: porDia[d.k] }));
     const max = base.reduce((acc, d) => Math.max(acc, d.n), 0);
     return base.map((d) => ({ ...d, mejor: max > 0 && d.n === max }));
   }, [clientes, periodoVisto, modoMejorDia]);
-  const maxPorDia = diasSemana.reduce((acc, d) => Math.max(acc, d.n), 0);
-  const totalPorDia = diasSemana.reduce((acc, d) => acc + d.n, 0);
 
   // ---- Orden de las tarjetas (se guarda en la base de datos) ----
   const [modoOrdenLocal, setModoOrdenLocal] = useState(false);
@@ -13288,7 +13328,7 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
         />
       ) : null)}
 
-      {bloqueOrd("stats", "Estadísticas", <EstadisticasTarjeta clientes={clientesBarrios || clientes} activos={clientes} convergencias={convergencias} metas={metas} onAbrir={(c, esMovil) => { if (esMovil) { memoriaDashboard.retorno = true; onVerClientes({ periodo: periodoComision(fechaActivacionMovil(c) || fechaLocalISO(new Date())), subVista: "movil", abrirForm: true, prefill: { editarId: c.id, volverA: "dashboard", ficha: true } }); } else if (onVerCliente) onVerCliente(c); }} />)}
+      {bloqueOrd("stats", "Estadísticas", <EstadisticasTarjeta clientes={clientesBarrios || clientes} activos={clientes} convergencias={convergencias} metas={metas} diasSemana={diasSemana} modoDia={modoMejorDia} onModoDia={cambiarModoMejorDia} onAbrir={(c, esMovil) => { if (esMovil) { memoriaDashboard.retorno = true; onVerClientes({ periodo: periodoComision(fechaActivacionMovil(c) || fechaLocalISO(new Date())), subVista: "movil", abrirForm: true, prefill: { editarId: c.id, volverA: "dashboard", ficha: true } }); } else if (onVerCliente) onVerCliente(c); }} />)}
 
       {bloqueOrd("planes", "Planes del período", (
         <TarjetaA icono="📦" titulo="Planes del período" accion={<span className="flex items-center gap-1.5">
@@ -13371,32 +13411,6 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
 
         </TarjetaA>
       ))}
-
-      {bloqueOrd("dia", "Mejor día de la semana", (
-        <TarjetaA icono="📅" titulo={modoMejorDia === "ing" ? "Mejor día para vender" : "Mejor día de instalación"} sub={(modoMejorDia === "ing" ? "Por fecha de ingreso" : "Por fecha de instalación") + " · últimos 3 ciclos"}>
-          <div className="flex rounded-xl p-[3px] mb-3" style={ { background: "#F3F6FB", border: "1px solid #DFE5EF" } }>
-            {[["ing", "Ingreso"], ["ins", "Instalación"]].map(([k, n]) => (
-              <button key={k} type="button" onClick={() => cambiarModoMejorDia(k)} className="flex-1 rounded-[9px] text-sm font-bold" style={ { height: 44, background: modoMejorDia === k ? "#001E62" : "transparent", color: modoMejorDia === k ? "white" : "#5A6680" } }>{n}</button>
-            ))}
-          </div>
-          {totalPorDia === 0 ? (
-            <p className="text-sm" style={ { color: "#5A6680" } }>Todavía no hay instalaciones para comparar.</p>
-          ) : (
-            <>
-              <div className="grid gap-1.5 items-end" style={ { gridTemplateColumns: "repeat(7, 1fr)", height: 176 } }>
-                {diasSemana.map((d) => (
-                  <div key={d.k} className="flex flex-col items-center justify-end h-full gap-1 text-[11px]">
-                    <span className="font-bold font-mono" style={ { color: d.mejor ? "#0072CE" : "#001E62" } }>{d.n}{d.mejor ? " ★" : ""}</span>
-                    <span className="block w-full rounded-t-md" style={ { height: Math.max(4, (d.n / maxPorDia) * 78) + "%", background: d.mejor ? "#0072CE" : "#001E62" } } />
-                    <span style={ { color: "#5A6680" } }>{d.l}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </TarjetaA>
-      ))}
-
 
       {onAbrirBarrios && bloqueOrd("barrios", "Barrios", <BarriosTarjeta clientes={clientesBarrios || clientes} clientesMovil={convergencias} onAbrir={onAbrirBarrios} ajustes={ajustesBarrios} visitas={visitasBarrios} prospectos={prospectosBarrios} />)}
       {onAbrirProspectos && bloqueOrd("prospectos", "Prospectos", <ProspectosTarjeta prospectos={prospectosBarrios} clientes={clientesBarrios || clientes} onAbrir={onAbrirProspectos} />)}
