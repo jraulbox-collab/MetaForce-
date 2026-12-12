@@ -7523,11 +7523,14 @@ function BotonExplicarProrrateo({ texto, faltaCiclo }) {
   );
 }
 
-// Estadísticas del historial (solo Hogar), en páginas que se deslizan de lado.
-function EstadisticasTarjeta({ clientes, activos, convergencias, metas }) {
-  const [pag, setPag] = useState(0);
+// Estadísticas del historial, en páginas que se deslizan de lado. Cada fila abre su lista de clientes.
+const memoriaStats = { pag: 0 };
+function EstadisticasTarjeta({ clientes, activos, convergencias, metas, onAbrir }) {
+  const [pag, setPag] = useState(memoriaStats.pag);
+  const [detalle, setDetalle] = useState(null); // { titulo, items }
   const [grupo, setGrupo] = useState("plan");
   const pista = useRef(null);
+  useEffect(() => { const el = pista.current; if (el && memoriaStats.pag) el.scrollLeft = memoriaStats.pag * el.clientWidth; }, []);
   const NOM = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
   const hoy = new Date();
   hoy.setHours(0, 0, 0, 0);
@@ -7578,14 +7581,22 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas }) {
   const tecnos = contar((c) => c.tecnologia).map(([t, n]) => ({ t, n, dias: prom(recientes.filter((c) => c.tecnologia === t).map(dias).filter((x) => x !== null)) }));
   const sinTecno = recientes.filter((c) => !c.tecnologia).length;
 
-  const fila = (clave, nombre, valor, max, texto, color) => (
-    <div key={clave} className="grid items-center gap-2" style={ { gridTemplateColumns: "72px minmax(0,1fr) 88px", minHeight: 24 } }>
+  const corta = (f) => (f ? f.slice(8, 10) + "/" + f.slice(5, 7) : "");
+  const estadoPago = (c) => (c.cancelado ? "✕ Cancelado" : c.penalizado ? "🚫 Penalizado" : c.f1_estado === "pagada" ? "✓ Pagó" : "⏳ Pendiente");
+  const txtDias = (c) => { const n = dias(c); return n === null ? "sin fecha" : n + (n === 1 ? " día" : " días"); };
+  const motivo = (c) => (c.cancelado ? (c.motivoCancelacion === "falta_pago" ? "Falta de pago" : "Voluntaria") : "Penalizada");
+  const abrirLista = (titulo, arr, texto, esMovil) => () => setDetalle({ titulo, items: arr.map((c) => ({ c, esMovil: !!esMovil, texto: texto(c) })) });
+  // Primero los pendientes, que son los que hay que mirar.
+  const porPago = (arr) => arr.slice().sort((a, b) => (a.f1_estado === "pagada" ? 1 : 0) - (b.f1_estado === "pagada" ? 1 : 0));
+
+  const fila = (clave, nombre, valor, max, texto, color, alTocar) => (
+    <button key={clave} type="button" onClick={alTocar || undefined} className="grid items-center gap-2 w-full text-left" style={ { gridTemplateColumns: "72px minmax(0,1fr) 88px", minHeight: 24, border: 0, background: "none", padding: 0 } }>
       <span className="text-xs font-bold truncate" style={ { color: "#001E62" } }>{nombre}</span>
       <span style={ { display: "block", height: 8, borderRadius: 999, background: "#E3EDFA" } }>
         <span style={ { display: "block", height: 8, borderRadius: 999, width: (max > 0 && valor > 0 ? Math.max(4, Math.round((valor / max) * 100)) : 0) + "%", background: color || "#001E62" } } />
       </span>
       <span className="text-xs text-right whitespace-nowrap" style={ { color: "#001E62" } }>{texto}</span>
-    </div>
+    </button>
   );
   const nota = (t) => <div className="text-[11px] mt-2" style={ { color: "#5A6680" } }>{t}</div>;
   const colorMes = (i) => (i === 0 ? "#0072CE" : "#001E62");
@@ -7598,9 +7609,12 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas }) {
     const rm = resumenMovilesNuevo((convergencias || []).filter((c) => periodoComision(fechaActivacionMovil(c)) === m.k), false);
     const ingresos = hogar.reduce((a, c) => a + (Number(c.montoMensual) || 0), 0) + (esquemaNuevo(m.k) ? rm.costoPlanes : 0);
     const metaH = leerMeta(metas || {}, m.k, "clientesHogar") || leerMeta(metas || {}, m.k, "clientes");
-    const metaT = Number(metaH || 0) + Number(leerMeta(metas || {}, m.k, "clientesMovil") || 0);
-    const conMovil = !!leerMeta(metas || {}, m.k, "clientesMovil");
-    return { ...m, cli: porcentaje(hogar.length + (conMovil ? rm.cantidad : 0), conMovil ? metaT : metaH), ing: porcentaje(ingresos, leerMeta(metas || {}, m.k, "dinero")) };
+    // Desde el esquema nuevo pesan igual que en la comisión: Hogar 65 % y Móvil 35 %.
+    const metaM = leerMeta(metas || {}, m.k, "clientesMovil");
+    const cli = !esquemaNuevo(m.k) ? porcentaje(hogar.length, metaH)
+      : Number(metaH) > 0 && Number(metaM) > 0 ? Math.round((hogar.length / Number(metaH)) * 100 * PESO_CLIENTES_HOGAR + (rm.cantidad / Number(metaM)) * 100 * PESO_CLIENTES_MOVIL + 1e-9) : null;
+    const moviles = (convergencias || []).filter((c) => periodoComision(fechaActivacionMovil(c)) === m.k && movilCuentaParaComision(c));
+    return { ...m, hogar, moviles, cli, ing: porcentaje(ingresos, leerMeta(metas || {}, m.k, "dinero")) };
   });
 
   // Quién paga mejor la 1ra factura: solo instalaciones cuyo plazo ya venció.
@@ -7628,12 +7642,12 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas }) {
 
   const paginas = [
     { t: "⏱️ Tiempo de instalación", c: <>
-      {filas.map((m, i) => fila(m.k, m.n, m.dias, maxDe(filas, (x) => x.dias), m.dias === null ? "sin datos" : <><b>{d1(m.dias)} d</b> · {m.conDias}</>, colorMes(i)))}
+      {filas.map((m, i) => fila(m.k, m.n, m.dias, maxDe(filas, (x) => x.dias), m.dias === null ? "sin datos" : <><b>{d1(m.dias)} d</b> · {m.conDias}</>, colorMes(i), abrirLista("Instalación · " + m.n, delMes(m.k), txtDias)))}
       {nota("Promedio de días desde que registras al cliente hasta que se instala · número de instalaciones con fecha.")}
     </> },
     { t: "🎯 Metas", c: <>
       {filasMetas.map((m) => (
-        <div key={m.k} className="grid items-center gap-2" style={ { gridTemplateColumns: "72px minmax(0,1fr) 88px", minHeight: 24 } }>
+        <button key={m.k} type="button" onClick={() => setDetalle({ titulo: "Instalados · " + m.n, items: [...m.hogar.map((c) => ({ c, texto: "🏠 $" + (Number(c.montoMensual) || 0).toFixed(2) })), ...m.moviles.map((c) => ({ c, esMovil: true, texto: "📱 $" + (Number(c.montoPlan) || 0).toFixed(2) }))] })} className="grid items-center gap-2 w-full text-left" style={ { gridTemplateColumns: "72px minmax(0,1fr) 88px", minHeight: 24, border: 0, background: "none", padding: 0 } }>
           <span className="text-xs font-bold" style={ { color: "#001E62" } }>{m.n}</span>
           <span className="flex flex-col" style={ { gap: 3 } }>
             {[[m.cli, "#001E62"], [m.ing, "#0072CE"]].map(([v, color], i) => (
@@ -7641,12 +7655,12 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas }) {
             ))}
           </span>
           <span className="text-xs text-right whitespace-nowrap" style={ { color: "#001E62" } }>{m.cli === null && m.ing === null ? "sin meta" : <><b>{m.cli === null ? "—" : m.cli + "%"}</b> · <b style={ { color: "#0072CE" } }>{m.ing === null ? "—" : m.ing + "%"}</b></>}</span>
-        </div>
+        </button>
       ))}
-      {nota(<><b style={ { color: "#001E62" } }>Clientes</b> (Hogar + Móvil) · <b style={ { color: "#0072CE" } }>Ingresos</b>. % de la meta de cada mes, con lo instalado.</>)}
+      {nota(<><b style={ { color: "#001E62" } }>Clientes</b> (Hogar 65 % + Móvil 35 %) · <b style={ { color: "#0072CE" } }>Ingresos</b>. % de la meta de cada mes, con lo instalado.</>)}
     </> },
     { t: "✅ Pago de 1ra factura", c: <>
-      {filas.map((m, i) => fila(m.k, m.n + (m.enPlazo ? " ⏳" : ""), m.pct, 100, m.pct === null ? "sin datos" : <><b>{m.pct}%</b> · {m.pagaron}/{m.inst}</>, m.enPlazo ? "#0072CE" : "#001E62"))}
+      {filas.map((m, i) => fila(m.k, m.n + (m.enPlazo ? " ⏳" : ""), m.pct, 100, m.pct === null ? "sin datos" : <><b>{m.pct}%</b> · {m.pagaron}/{m.inst}</>, m.enPlazo ? "#0072CE" : "#001E62", abrirLista("1ra factura · " + m.n, porPago(delMes(m.k)), estadoPago)))}
       {nota("Por mes de instalación. ⏳ = todavía en plazo de pago.")}
     </> },
     { t: "🧠 ¿Quién paga mejor?", c: <>
@@ -7655,37 +7669,38 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas }) {
           <button key={k} type="button" aria-pressed={grupo === k} onClick={() => setGrupo(k)} className="flex-1 rounded-lg text-xs font-bold" style={ { height: 32, background: grupo === k ? "#001E62" : "#F3F6FB", color: grupo === k ? "#fff" : "#374151", border: "1px solid " + (grupo === k ? "#001E62" : "#DFE5EF") } }>{n}</button>
         ))}
       </div>
-      {grupos[grupo].length ? grupos[grupo].map((x, i) => fila(x.v, x.v, x.pct, 100, <><b>{x.pct}%</b> · {x.p}/{x.n}</>, colorMes(i))) : <div className="text-xs" style={ { color: "#5A6680" } }>Aún no hay suficientes datos.</div>}
+      {grupos[grupo].length ? grupos[grupo].map((x, i) => fila(x.v, x.v, x.pct, 100, <><b>{x.pct}%</b> · {x.p}/{x.n}</>, colorMes(i), abrirLista(x.v, porPago(vencidos.filter((c) => (grupo === "plan" ? (c.planTipo === "DOBLE" ? "Doble" : c.planTipo === "SINGLE" ? "Single" : "") : grupo === "vel" ? c.velocidad : "Ciclo " + c.cicloFacturacion) === x.v)), estadoPago))) : <div className="text-xs" style={ { color: "#5A6680" } }>Aún no hay suficientes datos.</div>}
       {nota("% que pagó la 1ra factura. Solo instalados con el plazo ya vencido.")}
     </> },
     { t: "🚫 Canceladas y penalizadas", c: <>
-      {porMesFuera.map((m, i) => fila(m.k, NOM[parseInt(m.k.slice(5), 10) - 1], m.n, maxDe(porMesFuera, (x) => x.n), <b>{m.n}</b>, "#B45309"))}
+      {porMesFuera.map((m, i) => fila(m.k, NOM[parseInt(m.k.slice(5), 10) - 1], m.n, maxDe(porMesFuera, (x) => x.n), <b>{m.n}</b>, "#B45309", abrirLista("Canceladas · " + NOM[parseInt(m.k.slice(5), 10) - 1], fuera.filter((x) => x.mes === m.k).map((x) => x.c), motivo)))}
       {nota(motivos.length ? "Motivos: " + motivos.map((x) => x[0] + " " + x[1]).join(" · ") : "Sin canceladas en estos meses.")}
     </> },
     { t: "💵 ARPU", c: <>
-      {filas.map((m, i) => fila(m.k, m.n, m.ticket, maxDe(filas, (x) => x.ticket), m.ticket === null ? "sin datos" : <b>${m.ticket.toFixed(2)}</b>, colorMes(i)))}
+      {filas.map((m, i) => fila(m.k, m.n, m.ticket, maxDe(filas, (x) => x.ticket), m.ticket === null ? "sin datos" : <b>${m.ticket.toFixed(2)}</b>, colorMes(i), abrirLista("ARPU · " + m.n, delMes(m.k), (c) => "$" + (Number(c.montoMensual) || 0).toFixed(2))))}
       {nota("Mensualidad promedio de los instalados de cada mes.")}
     </> },
     { t: "📺 Planes", c: <>
-      {velocidades.map(([v, n]) => fila(v, v, n, recientes.length, <><b>{Math.round((n / recientes.length) * 100)}%</b> · {n}</>))}
-      {fila("tv", "Con TV", conTV, recientes.length, <><b>{recientes.length ? Math.round((conTV / recientes.length) * 100) : 0}%</b> · {conTV}</>, "#0072CE")}
+      {velocidades.map(([v, n]) => fila(v, v, n, recientes.length, <><b>{Math.round((n / recientes.length) * 100)}%</b> · {n}</>, undefined, abrirLista(v, recientes.filter((c) => c.velocidad === v), (c) => (c.planTipo === "DOBLE" ? "Doble" : "Single"))))}
+      {fila("tv", "Con TV", conTV, recientes.length, <><b>{recientes.length ? Math.round((conTV / recientes.length) * 100) : 0}%</b> · {conTV}</>, "#0072CE", abrirLista("Con TV", recientes.filter((c) => c.planTV), (c) => c.planTV))}
       {nota("De " + recientes.length + " instalados en los últimos 6 meses.")}
     </> },
     { t: "📡 Tecnología", c: <>
-      {tecnos.map((x) => fila(x.t, x.t, x.n, recientes.length, <><b>{x.n}</b> · {d1(x.dias)} d</>))}
+      {tecnos.map((x) => fila(x.t, x.t, x.n, recientes.length, <><b>{x.n}</b> · {d1(x.dias)} d</>, undefined, abrirLista(x.t, recientes.filter((c) => c.tecnologia === x.t), txtDias)))}
       {nota("Instalados y días promedio de instalación." + (sinTecno ? " " + sinTecno + " no tienen tecnología anotada." : ""))}
     </> },
   ];
 
   const irA = (i) => { const el = pista.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" }); };
   return (
+    <>
     <TarjetaA icono="📈" titulo="Estadísticas" sub={(pag === 1 ? "Hogar y Móvil" : "Hogar") + " · " + (pag + 1) + " de " + paginas.length} sinRelleno>
       <div
         ref={pista}
         data-no-swipe
         className="flex"
         style={ { overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } }
-        onScroll={(e) => { const el = e.currentTarget; const i = Math.round(el.scrollLeft / (el.clientWidth || 1)); if (i !== pag) setPag(i); }}
+        onScroll={(e) => { const el = e.currentTarget; const i = Math.round(el.scrollLeft / (el.clientWidth || 1)); if (i !== pag) { memoriaStats.pag = i; setPag(i); } }}
       >
         {paginas.map((p) => (
           <div key={p.t} style={ { flex: "0 0 100%", minWidth: 0, boxSizing: "border-box", padding: "12px 14px 4px", scrollSnapAlign: "start", scrollSnapStop: "always" } }>
@@ -7702,6 +7717,26 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas }) {
         ))}
       </div>
     </TarjetaA>
+    {detalle && (
+      <div className="fixed inset-0 z-50 flex items-end justify-center" style={ { background: "rgba(0,0,0,0.45)" } } role="dialog" aria-modal="true" aria-label={detalle.titulo} onClick={() => setDetalle(null)}>
+        <div className="w-full bg-white" style={ { maxWidth: 520, maxHeight: "75vh", display: "flex", flexDirection: "column", borderRadius: "18px 18px 0 0", paddingBottom: "env(safe-area-inset-bottom)" } } onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between gap-2" style={ { padding: "10px 14px", borderBottom: "1px solid #DFE5EF" } }>
+            <span className="font-extrabold" style={ { color: "#001E62", fontSize: 15 } }>{detalle.titulo} · {detalle.items.length}</span>
+            <button type="button" aria-label="Cerrar" onClick={() => setDetalle(null)} className="font-bold" style={ { border: 0, background: "#F3F6FB", color: "#001E62", borderRadius: 10, width: 40, height: 40 } }>✕</button>
+          </div>
+          <div style={ { overflowY: "auto", padding: "0 14px 14px", minHeight: 0 } }>
+            {detalle.items.length === 0 && <div className="text-sm" style={ { color: "#5A6680", padding: "14px 0" } }>No hay clientes en esta fila.</div>}
+            {detalle.items.map(({ c, esMovil, texto }) => (
+              <button key={(esMovil ? "m" : "h") + c.id} type="button" onClick={() => { setDetalle(null); if (onAbrir) onAbrir(c, esMovil); }} className="w-full text-left flex items-center justify-between gap-2" style={ { border: 0, borderBottom: "1px solid #EEF2F9", background: "none", minHeight: 46, padding: "6px 0" } }>
+                <span className="min-w-0 truncate text-sm font-bold" style={ { color: "#001E62" } }>{c.nombre}</span>
+                <span className="shrink-0 text-xs" style={ { color: "#5A6680" } }>{texto} ›</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
 
@@ -13242,7 +13277,7 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
         />
       ) : null)}
 
-      {bloqueOrd("stats", "Estadísticas", <EstadisticasTarjeta clientes={clientesBarrios || clientes} activos={clientes} convergencias={convergencias} metas={metas} />)}
+      {bloqueOrd("stats", "Estadísticas", <EstadisticasTarjeta clientes={clientesBarrios || clientes} activos={clientes} convergencias={convergencias} metas={metas} onAbrir={(c, esMovil) => { if (esMovil) { memoriaDashboard.retorno = true; onVerClientes({ periodo: periodoComision(fechaActivacionMovil(c) || fechaLocalISO(new Date())), subVista: "movil", abrirForm: true, prefill: { editarId: c.id, volverA: "dashboard", ficha: true } }); } else if (onVerCliente) onVerCliente(c); }} />)}
 
       {bloqueOrd("planes", "Planes del período", (
         <TarjetaA icono="📦" titulo="Planes del período" accion={<span className="flex items-center gap-1.5">
