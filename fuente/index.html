@@ -11728,6 +11728,37 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
   // En la tarjeta del Dashboard se muestran las primeras 6 filas; la lista completa va en pantalla completa.
   const limiteFilasCobro = vista === "cobros" ? 100000 : 6;
   const filasCobroOcultas = Math.max(0, vencidosVista.length + enPlazoVista.length - limiteFilasCobro);
+  // En el Dashboard los cobros se ven dentro de "Comisiones": avance y accesos, sin tarjeta aparte.
+  const cobroUnido = vista !== "cobros" && !!onAbrirComision && !!periodoRescateActivo && rescateCandidatos.length > 0 && comisionConfirmadaHoy.completo && !ocultosActual.includes("dinero");
+  const nCobrados = pagadosVista.length;
+  const nTotalCobro = nCobrados + rescateCandidatos.length;
+  const pctCobrado = nTotalCobro ? Math.round((nCobrados / nTotalCobro) * 100) : 0;
+  const modalRevision = (
+    mostrarRevisionDiaria && (
+        <RevisionDiariaModal
+          comentarios={comentarios}
+          onComentar={onComentar}
+          pendientes={pendientesHoy}
+          total={enRiesgoHoy.length}
+          permiteParcial={(c) => esProrrateoAlto(c, umbralProrrateo)}
+          onMarcarPagada={(clienteId, n, opciones) => {
+            if (idsMovilHoy.has(clienteId)) onMarcarMovilPagada(clienteId);
+            else onActualizarEstadoFactura(clienteId, n, "pagada", opciones || {});
+            marcarRevisadoHoy(clienteId);
+          } }
+          onNoPagoTodavia={marcarRevisadoHoy}
+          onDescartar={(clienteId) => {
+            onDescartarCliente(clienteId, fechaLocalISO(new Date()), "falta_pago");
+            marcarRevisadoHoy(clienteId);
+          } }
+          onSaltar={saltarPorAhora}
+          onCopiarSuscriptor={onCopiarSuscriptor}
+          copiedSubKey={copiedSubKey}
+          onCalcularGanancia={calcularGananciaPorRescate}
+          onCerrar={() => setMostrarRevisionDiaria(false)}
+        />
+      )
+  );
   const vistaCobros = (
     <div>
       {periodoRescateActivo && rescateCandidatos.length === 0 && (
@@ -11786,30 +11817,7 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
         </div>
       )}
 
-      {mostrarRevisionDiaria && (
-        <RevisionDiariaModal
-          comentarios={comentarios}
-          onComentar={onComentar}
-          pendientes={pendientesHoy}
-          total={enRiesgoHoy.length}
-          permiteParcial={(c) => esProrrateoAlto(c, umbralProrrateo)}
-          onMarcarPagada={(clienteId, n, opciones) => {
-            if (idsMovilHoy.has(clienteId)) onMarcarMovilPagada(clienteId);
-            else onActualizarEstadoFactura(clienteId, n, "pagada", opciones || {});
-            marcarRevisadoHoy(clienteId);
-          } }
-          onNoPagoTodavia={marcarRevisadoHoy}
-          onDescartar={(clienteId) => {
-            onDescartarCliente(clienteId, fechaLocalISO(new Date()), "falta_pago");
-            marcarRevisadoHoy(clienteId);
-          } }
-          onSaltar={saltarPorAhora}
-          onCopiarSuscriptor={onCopiarSuscriptor}
-          copiedSubKey={copiedSubKey}
-          onCalcularGanancia={calcularGananciaPorRescate}
-          onCerrar={() => setMostrarRevisionDiaria(false)}
-        />
-      )}
+      {modalRevision}
       {periodoRescateActivo && (() => {
         const mesPago = mesLabel(sumarMesClave(periodoRescateActivo, 2)).split(" ")[0];
         const hayPendientes = rescateCandidatos.length > 0;
@@ -12326,7 +12334,16 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
                   ) : <span />}
                   <span className="inline-flex items-baseline gap-1.5">{etiquetaChip("Seguro", false)}<b className="font-mono" style={ { color: "#001E62", fontSize: 30 } }>{fmtMonto(comisionConfirmadaHoy.total).replace(/\.00$/, "")}</b></span>
                 </div>
-                {!(vista !== "cobros" && periodoRescateActivo && rescateCandidatos.length > 0 && !ocultosActual.includes("cobro")) && <button type="button" onClick={onAbrirComision} className="rounded-lg text-white font-bold text-[13px] flex items-center justify-center" style={ { minHeight: 44, background: "#001E62", margin: "0 12px 10px", width: "calc(100% - 24px)" } }>{nPorCobrar} por cobrar · Abrir herramienta de cobro ›</button>}
+                {cobroUnido && (
+                  <div className="px-3 pb-3">
+                    <div className="flex justify-between text-xs mb-1.5"><b style={ { color: "#001E62" } }>{pctCobrado}% cobrados</b><span style={ { color: "#5A6680" } }>{nCobrados} de {nTotalCobro}</span></div>
+                    <div role="progressbar" aria-valuenow={pctCobrado} aria-valuemin={0} aria-valuemax={100} className="rounded-full overflow-hidden" style={ { height: 8, background: "#fff" } }><div style={ { width: pctCobrado + "%", height: 8, background: "#0072CE" } } /></div>
+                    <div className="flex gap-2 mt-3">
+                      <button type="button" onClick={() => setMostrarRevisionDiaria(true)} className="rounded-lg text-white font-bold text-[13px]" style={ { flex: "1.4 1 0", minHeight: 44, background: "#001E62" } }>Revisar uno a uno</button>
+                      <button type="button" onClick={onAbrirComision} className="flex-1 rounded-lg font-bold text-[13px]" style={ { minHeight: 44, background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } }>Ver lista</button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           } else {
@@ -12483,7 +12500,8 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
         )}
       </div>
 
-      {onAbrirComision && periodoRescateActivo && rescateCandidatos.length > 0 && bloqueOrd("cobro", "Asegurar comisión", (
+      {cobroUnido && modalRevision}
+      {!cobroUnido && onAbrirComision && periodoRescateActivo && rescateCandidatos.length > 0 && bloqueOrd("cobro", "Asegurar comisión", (
         <TarjetaA
           icono="💰"
           titulo="Asegurar comisión"
