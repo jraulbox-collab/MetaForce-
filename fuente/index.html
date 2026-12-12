@@ -10024,23 +10024,20 @@ function SilenciarMensajes({ c, conInstalacion, onCambiar }) {
     { campo: "sinVentaMsg", ico: "💬", nombre: "Ventas" },
     ...(conInstalacion ? [{ campo: "sinInstMsg", ico: "🔧", nombre: "Instalación" }] : []),
   ];
-  const apagados = tipos.filter((t) => c[t.campo]).length;
   return (
-    <TarjetaA icono={apagados ? "🔕" : "🔔"} titulo="Mensajes automáticos" sub={apagados ? apagados + (apagados === 1 ? " tipo silenciado" : " tipos silenciados") : "Se le envían todos"}>
-      <div className="flex flex-wrap gap-2">
-        {tipos.map((t) => {
-          const off = !!c[t.campo];
-          return (
-            <button key={t.campo} type="button" onClick={() => onCambiar({ [t.campo]: !off })} aria-pressed={off}
-              className="text-sm font-bold rounded-lg px-3 flex items-center gap-1.5"
-              style={ off ? { minHeight: 44, background: "#001E62", color: "#FFD100", border: "1.5px solid #001E62" } : { minHeight: 44, background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } }>
-              <span aria-hidden="true">{off ? "🔕" : t.ico}</span>{t.nombre}{off ? " · silenciado" : ""}
-            </button>
-          );
-        })}
-      </div>
-      <p className="text-xs mt-2" style={ { color: "#5A6680" } }>Toca para silenciar o volver a activar ese tipo de mensaje.</p>
-    </TarjetaA>
+    <div className="flex gap-1.5 mb-1">
+      {tipos.map((t) => {
+        const off = !!c[t.campo];
+        return (
+          <button key={t.campo} type="button" onClick={() => onCambiar({ [t.campo]: !off })} aria-pressed={off}
+            aria-label={(off ? "Activar" : "Silenciar") + " mensajes de " + t.nombre}
+            className="flex-1 min-w-0 text-xs font-bold rounded-full whitespace-nowrap"
+            style={ { minHeight: 34, background: off ? "#001E62" : "#fff", color: off ? "#FFD100" : "#001E62", border: "1.5px solid #001E62" } }>
+            <span aria-hidden="true">{off ? "🔕" : "🔔"}</span> {t.nombre}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -14181,7 +14178,7 @@ function CicloHogarConfirmar({ cliente, onConfirmar }) {
       const elegirAuto = (n) => confirmarAccion(null, `¿En Tigo el ciclo de ${cliente.nombre} es el ${p2(n)}? (el automático era el ${p2(actual)})`, () => onConfirmar(cliente.id, n), { si: "✓ Sí, corregirlo" });
       return (
         <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-          <span className="text-xs font-bold rounded-full px-2.5 py-1" style={ { background: "#E3EDFA", color: "#0B4A99" } }>⚙️ Ciclo {p2(actual)} · automático</span>
+          <span className="text-xs font-bold rounded-full px-2.5 py-1" style={ { background: "#E3EDFA", color: "#0B4A99" } }>⚙️ Ciclo {p2(actual)} · auto</span>
           <span className="text-xs" style={ { color: "#5A6680" } }>¿Otro?</span>
           {[1, 6, 15, 21].filter((n) => n !== actual).map((n) => (
             <button key={n} type="button" onClick={() => elegirAuto(n)} aria-label={"Corregir al ciclo " + p2(n)} className="text-xs font-bold rounded-full" style={ { minHeight: 32, minWidth: 36, border: "1.5px solid #5A6680", background: "#fff", color: "#001E62" } }>{p2(n)}</button>
@@ -16855,8 +16852,8 @@ function ClienteDetalle({
         const chipM = (t, bg, col) => <span className="inline-block text-xs font-medium rounded-full px-2.5 py-0.5 whitespace-nowrap" style={ { background: bg, color: col } }>{t}</span>;
         return (
           <React.Fragment>
-          {onSilenciar && <SilenciarMensajes c={cliente} conInstalacion onCambiar={(p) => onSilenciar(cliente.id, p)} />}
           <TarjetaA icono="💬" titulo="Mensajes">
+            {onSilenciar && <SilenciarMensajes c={cliente} conInstalacion onCambiar={(p) => onSilenciar(cliente.id, p)} />}
             <CicloHogarConfirmar cliente={cliente} onConfirmar={onConfirmarCiclo} />
             {ms.map((m, i) => {
               const key = cliente.id + m.key;
@@ -16864,7 +16861,7 @@ function ClienteDetalle({
               const estado = m.enviado ? chipM("✓ Enviado", "#E3EDFA", "#001E62")
                 : espera ? chipM("Retenido · confirma el ciclo", "#F1F4F9", "#4A5878")
                 : m.pendienteHoy ? chipM(String(m.triggerDate).slice(0, 10) === fechaLocalISO(new Date()) ? "Toca hoy" : "Listo para enviar", "#E3EDFA", "#0072CE")
-                : chipM("🗓 Programado · " + fmtFechaDia(String(m.triggerDate).slice(0, 10)), "#F1F4F9", "#4A5878");
+                : chipM("🗓 " + fmtFechaDia(String(m.triggerDate).slice(0, 10)), "#F1F4F9", "#4A5878");
               return (
                 <div key={m.key} className="py-2" style={ { borderTop: i ? "1px solid #EEF2F9" : "none" } }>
                   <div className="flex items-center justify-between gap-2">
@@ -17291,9 +17288,9 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
         !!c.barrio && ["Barrio", c.barrio],
       ]))}
 
+      {tarjeta("Mensajes", <>
       <SilenciarMensajes c={c} onCambiar={(p) => onEditar(c.id, p)} />
-
-      {nuevo && !pagada && !!c.telefono && !!fch && !vencidoPlazo && tarjeta("Mensajes", (
+      {nuevo && !pagada && !!c.telefono && !!fch && !vencidoPlazo && (
         <div>
           {HITOS_MOVIL.map((h, i) => {
             const enviado = !!c[`aviso_${h.key}`];
@@ -17304,7 +17301,7 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
             const estado = enviado ? chip("Enviado", VERDE)
               : sinConfirmarCiclo ? chip("Retenido · confirma el ciclo", GRIS)
               : disponible ? chip(fecha === hoyISO ? "Toca hoy" : "Listo para enviar", AZUL)
-              : chip("Programado · " + fmtFechaDia(fecha), GRIS);
+              : chip("🗓 " + fmtFechaDia(fecha), GRIS);
             return (
               <div key={h.key} className="py-2.5" style={ { borderTop: i ? "1px solid #EEF2F9" : "none" } }>
                 <div className="flex items-center justify-between gap-2">
@@ -17325,19 +17322,20 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
             );
           })}
         </div>
-      ))}
+      )}
       {pagada && !!c.telefono && !c.cancelado && !c.penalizado && !!c.cicloConfirmado && (() => {
         const fps = facturasPosterioresMovil(c);
         if (!fps.length) return null;
-        return tarjeta("Mensajes de sus próximas facturas", (
+        return (
           <div>
+            <div className="text-xs font-bold mt-2" style={ { color: "#5A6680" } }>Próximas facturas</div>
             {fps.map((fp, i) => {
               const enviado = !!c[`aviso_${fp.key}`];
               const disponible = fp.trigger <= hoyISO && hoyISO <= fp.vence;
               const vencido = hoyISO > fp.vence;
               const texto = textoMovilFacturaN(c, fp.n, fp.vence);
               const url = whatsappLink(c, { texto });
-              const estado = enviado ? chip("Enviado", VERDE) : vencido ? chip("Ya venció", GRIS) : disponible ? chip(fp.trigger === hoyISO ? "Toca hoy" : "Listo para enviar", AZUL) : chip("Programado · " + fmtFechaDia(fp.trigger), GRIS);
+              const estado = enviado ? chip("Enviado", VERDE) : vencido ? chip("Ya venció", GRIS) : disponible ? chip(fp.trigger === hoyISO ? "Toca hoy" : "Listo para enviar", AZUL) : chip("🗓 " + fmtFechaDia(fp.trigger), GRIS);
               return (
                 <div key={fp.key} className="py-2.5" style={ { borderTop: i ? "1px solid #EEF2F9" : "none" } }>
                   <div className="flex items-center justify-between gap-2">
@@ -17357,8 +17355,9 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
               );
             })}
           </div>
-        ));
+        );
       })()}
+      </>)}
       </div>
     </div>
   );
