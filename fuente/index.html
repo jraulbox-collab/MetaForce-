@@ -8879,6 +8879,14 @@ function AvanceRescate({ pcRef, pcHoy, tramo, ing, baseHoy, baseSim }) {
 
 // Anillos de progreso para la barra fija: uno por meta, con lo que falta al centro.
 // Clientes: cuántos faltan para el siguiente escalón. Ingresos: cuántos $ faltan para el acelerador.
+// Se pliega o se abre poco a poco (alto y opacidad), sin saltos.
+function Plegable({ abierto, children }) {
+  return (
+    <div aria-hidden={!abierto} style={ { display: "grid", gridTemplateRows: abierto ? "1fr" : "0fr", opacity: abierto ? 1 : 0, visibility: abierto ? "visible" : "hidden", transition: "grid-template-rows .25s ease, opacity .25s ease, visibility .25s" } }>
+      <div style={ { overflow: "hidden", minHeight: 0 } }><div style={ { display: "flow-root" } }>{children}</div></div>
+    </div>
+  );
+}
 function AnillosRescate({ pcRef, tramo, ing }) {
   const navy = "#001E62", azul = "#0072CE", verde = "#001E62", mu = "#5A6680", cell = "#E3EDFA";
   const C = 2 * Math.PI * 21;
@@ -12063,10 +12071,10 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
                   const dB = rescateDiasRestantes === null ? "" : rescateDiasRestantes <= 0 ? "Vence hoy" : rescateDiasRestantes === 1 ? "Queda 1 día" : `${rescateDiasRestantes} días`;
                   const hastaB = comisionMaximaHoy.completo && comisionConfirmadaHoy.completo && comisionMaximaHoy.total > comisionConfirmadaHoy.total + 0.005 ? comisionMaximaHoy.total : null;
                   return (
-                    vista === "cobros" && resumenCorto && !editandoDia ? null : <div ref={lineaDiasRef} className="text-xs mb-1.5" style={ { color: urgB ? "#B45309" : "#5A6680", fontWeight: urgB ? 700 : 600 } }>
+                    <Plegable abierto={!(vista === "cobros" && resumenCorto && !editandoDia)}><div ref={lineaDiasRef} className="text-xs mb-1.5" style={ { color: urgB ? "#B45309" : "#5A6680", fontWeight: urgB ? 700 : 600 } }>
                       ⏳ {dB}{vencB ? ` (vence ${vencB})` : ""} · {nPendB} pendiente{nPendB === 1 ? "" : "s"}{hastaB !== null ? <span> · hasta <b className="font-mono">{fmtMonto(hastaB)}</b></span> : null}
                       <button type="button" onClick={() => { setDiaTmp(String(diaLimitePrimeraFactura(periodoRescateActivo))); setEditandoDia((v) => !v); }} aria-label="Cambiar el día límite de cobro" title="Cambiar el día límite" className="inline-flex items-center justify-center rounded-full align-middle" style={ { width: 28, height: 28, marginLeft: 6, background: "#E3EDFA", color: "#0072CE", border: 0, fontSize: 14 } }>✎</button>
-                    </div>
+                    </div></Plegable>
                   );
                 })()}
                 {editandoDia && periodoRescateActivo && (() => {
@@ -12108,21 +12116,24 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
                         </div>
                         {esNuevoHoy && comisionConfirmadaHoy.completo && comisionConfirmadaHoy.pctClientesPonderado != null && (() => {
                           const sim = rescateSeleccionados.length > 0 && comisionSimulada.completo ? comisionSimulada : comisionConfirmadaHoy;
-                          if (vista === "cobros" && resumenCorto) {
-                            return (
-                              <div className="text-xs font-bold" style={ { color: "#5A6680", marginTop: 4, height: 16 } }>
-                                Clientes {Math.round(sim.pctClientesPonderado)}%{metaDineroHoy > 0 && sim.pctIngreso != null ? ` · Ingresos ${Math.round(sim.pctIngreso)}%` : ""}
-                              </div>
-                            );
-                          }
+                          const corto = vista === "cobros" && resumenCorto;
                           return (
-                            <div ref={anillosRef} style={ { display: "flow-root" } }>
-                              <AnillosRescate
-                                pcRef={sim.pctClientesPonderado}
-                                tramo={analisis ? analisis.tramo : null}
-                                ing={ { meta: metaDineroHoy, pctRef: sim.pctIngreso } }
-                              />
-                            </div>
+                            <>
+                              <Plegable abierto={corto}>
+                                <div className="text-xs font-bold" style={ { color: "#5A6680", paddingTop: 4, height: 20 } }>
+                                  Clientes {Math.round(sim.pctClientesPonderado)}%{metaDineroHoy > 0 && sim.pctIngreso != null ? ` · Ingresos ${Math.round(sim.pctIngreso)}%` : ""}
+                                </div>
+                              </Plegable>
+                              <Plegable abierto={!corto}>
+                                <div ref={anillosRef} style={ { display: "flow-root" } }>
+                                  <AnillosRescate
+                                    pcRef={sim.pctClientesPonderado}
+                                    tramo={analisis ? analisis.tramo : null}
+                                    ing={ { meta: metaDineroHoy, pctRef: sim.pctIngreso } }
+                                  />
+                                </div>
+                              </Plegable>
+                            </>
                           );
                         })()}
                       </div>
@@ -12130,7 +12141,7 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
                   </>
                 )}
               </div>
-              {vista === "cobros" && resumenCorto && <div aria-hidden="true" style={ { height: altoAnillos.current, overflowAnchor: "none" } } />}
+              {vista === "cobros" && <div aria-hidden="true" style={ { height: resumenCorto ? altoAnillos.current : 0, transition: "height .25s ease", overflowAnchor: "none" } } />}
               {(() => {
                 const todos = [...rescateVencidosOrdenados, ...rescateEnPlazoOrdenados];
                 const nHogar = todos.filter((c) => !idsMovilHoy.has(c.id)).length;
