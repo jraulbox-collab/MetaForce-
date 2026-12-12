@@ -12349,7 +12349,7 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
         const nRecMsg = onIrACobros ? nRec : 0;
         const nMensajes = msgHoy ? msgHoy.total : nRecMsg + nVentas;
         const hayMsg = nMensajes > 0;
-        const hayArriba = hayCobros || hayVentas || hayMsg;
+        const hayArriba = hayVentas || hayMsg;
         const visitasPend = (visitasBarrios || []).filter((v) => v && v.estado === "en curso");
         const hayVisita = visitasPend.length > 0 && !!onReportarVisita;
         if (!hayCobros && !hayAbono && !hayMatch && !hayCiclo && !hayCicloHogar && !hayReglaCiclo && !hayVentas && !hayPorInst && !hayMsg && !hayVisita) return null;
@@ -12366,11 +12366,11 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
         const partes = [];
         if (nRec > 0 && nFac > 0) partes.push(plural(nFac, "factura por cobrar", "facturas por cobrar"));
         if (nFac > 0 && rescateDiasRestantes !== null) partes.push(rescateDiasRestantes <= 0 ? "vence hoy" : rescateDiasRestantes === 1 ? "queda 1 día" : `quedan ${rescateDiasRestantes} días`);
-        const nAvisos = (hayMsg ? 1 : 0) + (hayCobros && nFac > 0 ? 1 : 0) + (hayAbono ? 1 : 0) + (hayInfo ? 1 : 0) + (hayMatch ? 1 : 0) + ((hayCiclo || hayCicloHogar) ? 1 : 0) + (hayReglaCiclo ? 1 : 0) + (hayVisita ? 1 : 0) + (hayPorInst ? 1 : 0);
+        const nAvisos = (hayMsg ? 1 : 0) + (hayAbono ? 1 : 0) + (hayInfo ? 1 : 0) + (hayMatch ? 1 : 0) + ((hayCiclo || hayCicloHogar) ? 1 : 0) + (hayReglaCiclo ? 1 : 0) + (hayVisita ? 1 : 0);
+        if (nAvisos === 0 && !hayPorInst) return null;
         const nAbono = hayAbono ? clientes.filter(abonoPendiente).length : 0;
         const nInfo = hayInfo ? clientes.filter(instalacionPorAvisar).length : 0;
         const resumenAvisos = [
-          (hayCobros && nFac > 0) ? plural(nFac, "por cobrar", "por cobrar") : null,
           hayAbono ? plural(nAbono, "abono", "abonos") : null,
           hayMsg ? plural(nMensajes, "mensaje", "mensajes") : null,
           (hayCiclo || hayCicloHogar) ? plural(sinCiclo.length + sinCicloHogar.length, "ciclo", "ciclos") : null,
@@ -12378,18 +12378,19 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
           hayMatch ? "match" : null,
           hayReglaCiclo ? "revisar ciclos" : null,
           hayVisita ? "visita" : null,
-          hayPorInst ? plural(listaPorInstalar.length, "por instalar", "por instalar") : null,
         ].filter(Boolean);
         const resumenTxt = resumenAvisos.slice(0, 2).join(" · ") + (resumenAvisos.length > 2 ? " · +" + (resumenAvisos.length - 2) : "");
-        const hayUrgente = matchVencido || (hayCobros && nFac > 0 && rescateDiasRestantes !== null && rescateDiasRestantes <= 1);
+        const hayUrgente = matchVencido;
         return (
           <div className="mb-4 rounded-xl overflow-hidden mf-avisos" style={ { background: "#FFF3DC", color: "#001E62" } }>
+            {nAvisos > 0 && (
+            <>
             <button
               type="button"
               onClick={() => setAvisosAbiertos((v) => !v)}
               aria-expanded={avisosAbiertos}
               className="w-full text-left flex items-center gap-2 px-3"
-              style={ { background: "#FFD100", color: "#001E62", border: 0, minHeight: 40, borderBottom: avisosAbiertos ? "1px solid #E0B800" : 0 } }
+              style={ { background: "#FFD100", color: "#001E62", border: 0, minHeight: 40, borderBottom: avisosAbiertos || hayPorInst ? "1px solid #E0B800" : 0 } }
             >
               <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">🔔</span>
               <span className="min-w-0 flex-1 truncate text-sm">
@@ -12410,21 +12411,6 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold">{plural(nMensajes, "mensaje por enviar hoy", "mensajes por enviar hoy")}</span>
                   <span className="block text-xs mt-0.5" style={ { color: "#B9C4E0" } }>{(msgHoy ? [msgHoy.nCobros > 0 ? plural(msgHoy.nCobros, "cobro", "cobros") : "", msgHoy.nVentas > 0 ? plural(msgHoy.nVentas, "venta", "ventas") : "", msgHoy.nInstal > 0 ? plural(msgHoy.nInstal, "instalación", "instalaciones") : ""] : [nRecMsg > 0 ? plural(nRecMsg, "cobro", "cobros") : "", nVentas > 0 ? plural(nVentas, "venta", "ventas") : ""]).filter(Boolean).join(" · ")}</span>
-                </span>
-                <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">›</span>
-              </button>
-            )}
-            {hayCobros && nFac > 0 && (
-              <button
-                type="button"
-                onClick={onAbrirComision || onIrACobros}
-                className="w-full text-left flex items-center gap-3 px-4 py-3"
-                style={ { background: "transparent", color: "#fff", border: 0, borderTop: hayMsg ? "1px solid rgba(255,255,255,.18)" : 0 } }
-              >
-                <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">💰</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold">{plural(nFac, "factura por cobrar", "facturas por cobrar")}</span>
-                  <span className="block text-xs mt-0.5" style={ { color: "#B9C4E0" } }>{[rescateDiasRestantes !== null ? (rescateDiasRestantes <= 0 ? "vence hoy" : rescateDiasRestantes === 1 ? "queda 1 día" : `quedan ${rescateDiasRestantes} días`) : null, "abrir herramienta de comisión"].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">›</span>
               </button>
@@ -12483,10 +12469,14 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
                 <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">›</span>
               </button>
             )}
+            </></div></div>
+            </>
+            )}
+            {/* Por instalar queda siempre a la vista, aunque los avisos estén cerrados. */}
             {hayPorInst && (
               <PanelPorInstalar
                 enTarjeta
-                conSeparador={hayArriba || hayAbono || hayInfo || hayMatch || hayCiclo || hayCicloHogar || hayVisita}
+                conSeparador={avisosAbiertos && nAvisos > 0}
                 porInstalar={listaPorInstalar}
                 onMarcarInstalado={onMarcarInstalado}
                 onReprogramar={onReprogramarInstalacion}
@@ -12495,7 +12485,6 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
                 onVerCliente={onVerCliente}
               />
             )}
-            </></div></div>
           </div>
         );
       })()}
