@@ -12349,7 +12349,7 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
         const nRecMsg = onIrACobros ? nRec : 0;
         const nMensajes = msgHoy ? msgHoy.total : nRecMsg + nVentas;
         const hayMsg = nMensajes > 0;
-        const hayArriba = hayVentas || hayMsg;
+        const hayArriba = false; // cobros y mensajes ya no salen en esta barra
         const visitasPend = (visitasBarrios || []).filter((v) => v && v.estado === "en curso");
         const hayVisita = visitasPend.length > 0 && !!onReportarVisita;
         if (!hayCobros && !hayAbono && !hayMatch && !hayCiclo && !hayCicloHogar && !hayReglaCiclo && !hayVentas && !hayPorInst && !hayMsg && !hayVisita) return null;
@@ -12366,13 +12366,12 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
         const partes = [];
         if (nRec > 0 && nFac > 0) partes.push(plural(nFac, "factura por cobrar", "facturas por cobrar"));
         if (nFac > 0 && rescateDiasRestantes !== null) partes.push(rescateDiasRestantes <= 0 ? "vence hoy" : rescateDiasRestantes === 1 ? "queda 1 día" : `quedan ${rescateDiasRestantes} días`);
-        const nAvisos = (hayMsg ? 1 : 0) + (hayAbono ? 1 : 0) + (hayInfo ? 1 : 0) + (hayMatch ? 1 : 0) + ((hayCiclo || hayCicloHogar) ? 1 : 0) + (hayReglaCiclo ? 1 : 0) + (hayVisita ? 1 : 0);
+        const nAvisos = (hayAbono ? 1 : 0) + (hayInfo ? 1 : 0) + (hayMatch ? 1 : 0) + ((hayCiclo || hayCicloHogar) ? 1 : 0) + (hayReglaCiclo ? 1 : 0) + (hayVisita ? 1 : 0);
         if (nAvisos === 0 && !hayPorInst) return null;
         const nAbono = hayAbono ? clientes.filter(abonoPendiente).length : 0;
         const nInfo = hayInfo ? clientes.filter(instalacionPorAvisar).length : 0;
         const resumenAvisos = [
           hayAbono ? plural(nAbono, "abono", "abonos") : null,
-          hayMsg ? plural(nMensajes, "mensaje", "mensajes") : null,
           (hayCiclo || hayCicloHogar) ? plural(sinCiclo.length + sinCicloHogar.length, "ciclo", "ciclos") : null,
           hayInfo ? plural(nInfo, "sin info", "sin info") : null,
           hayMatch ? "match" : null,
@@ -12400,21 +12399,6 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
             </button>
             <div className="mf-av-cuerpo" data-abierto={avisosAbiertos ? "1" : "0"} aria-hidden={!avisosAbiertos}><div className="mf-av-int"><>
             {matchVencido && lineaMatch(false)}
-            {hayMsg && (
-              <button
-                type="button"
-                onClick={onIrAMensajes || (nRecMsg > 0 ? onIrACobros : onIrAVentas)}
-                className="w-full text-left flex items-center gap-3 px-4 py-3"
-                style={ { background: "transparent", color: "#fff", border: 0 } }
-              >
-                <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">💬</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold">{plural(nMensajes, "mensaje por enviar hoy", "mensajes por enviar hoy")}</span>
-                  <span className="block text-xs mt-0.5" style={ { color: "#B9C4E0" } }>{(msgHoy ? [msgHoy.nCobros > 0 ? plural(msgHoy.nCobros, "cobro", "cobros") : "", msgHoy.nVentas > 0 ? plural(msgHoy.nVentas, "venta", "ventas") : "", msgHoy.nInstal > 0 ? plural(msgHoy.nInstal, "instalación", "instalaciones") : ""] : [nRecMsg > 0 ? plural(nRecMsg, "cobro", "cobros") : "", nVentas > 0 ? plural(nVentas, "venta", "ventas") : ""]).filter(Boolean).join(" · ")}</span>
-                </span>
-                <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">›</span>
-              </button>
-            )}
             {hayAbono && (
               <LineaAbonoPendiente
                 clientes={clientes}
