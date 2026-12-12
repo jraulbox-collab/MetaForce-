@@ -10459,6 +10459,33 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
   const [montoAbierto, setMontoAbierto] = useState({});
   const [rescateSeleccion, setRescateSeleccion] = useState(() => (memoriaCobros.retorno ? { ...memoriaCobros.rescateSeleccion } : {}));
   const [copiadoSusId, setCopiadoSusId] = useState(null); // cliente cuyo N° se acaba de copiar en la lista de cobros
+  const [menuFila, setMenuFila] = useState(null); // cliente con el menú ⋯ abierto
+  const [comentarFila, setComentarFila] = useState(null); // cliente al que se le escribe un comentario
+  const [textoFila, setTextoFila] = useState("");
+  // En "Asegurar comisión", al bajar, los anillos se resumen en una línea. El hueco que dejan se
+  // compensa debajo para que la lista no salte.
+  const marcaResumen = useRef(null);
+  const anillosRef = useRef(null);
+  const altoAnillos = useRef(0);
+  const [resumenCorto, setResumenCorto] = useState(false);
+  useEffect(() => {
+    if (vista !== "cobros") return;
+    const marca = marcaResumen.current;
+    const caja = marca && marca.closest('[aria-label="Asegurar comisión"]');
+    if (!caja) return;
+    const alBajar = () => {
+      const barra = caja.firstElementChild;
+      const h = altoAnillos.current;
+      if (!barra || !h || !marcaResumen.current) return;
+      const pasado = barra.getBoundingClientRect().bottom - marcaResumen.current.getBoundingClientRect().top;
+      setResumenCorto((v) => (v ? pasado > h - 8 : pasado > h + 8));
+    };
+    caja.addEventListener("scroll", alBajar, { passive: true });
+    return () => caja.removeEventListener("scroll", alBajar);
+  });
+  React.useLayoutEffect(() => {
+    if (!resumenCorto && anillosRef.current) altoAnillos.current = Math.max(0, anillosRef.current.offsetHeight - 20);
+  });
   const [avisosAbiertos, setAvisosAbiertos] = useState(false); // el bloque de avisos del Dashboard siempre inicia cerrado
   if (vista === "cobros") {
     memoriaCobros.rescateAbierto = rescateAbierto;
@@ -11624,12 +11651,19 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
     const plan = textoMontoCobro(c, movil);
     const vence = textoVence(c, movil);
     const g = etiquetas.get(c.id) ? etiquetas.get(c.id).gain : 0;
+    const ultimo = comentariosDe(comentarios, c.id)[0];
+    const abierto = menuFila === c.id;
+    const numeros = abierto ? numerosDelCliente(c, movil) : [];
     return (
-      <label key={c.id} className="flex items-center gap-2.5 px-3 py-2 rounded-xl border cursor-pointer" style={ { borderColor: sel ? "#0072CE" : "#DFE5EF", background: sel ? "#E3EDFA" : "white" } }>
+      <div key={c.id}>
+      <label className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 rounded-xl border cursor-pointer" style={ { borderColor: sel ? "#0072CE" : "#DFE5EF", background: sel ? "#E3EDFA" : "white" } }>
         <input type="checkbox" checked={sel} onChange={(e) => setRescateSeleccion((prev) => ({ ...prev, [c.id]: e.target.checked }))} style={ { width: 22, height: 22, flexShrink: 0 } } />
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline justify-between gap-2">
             <button type="button" onClick={(e) => abrirClienteDesdeLista(e, c)} className="text-left font-extrabold truncate min-w-0" style={ { color: "#0B4A99", fontSize: 15, lineHeight: 1.25 } }>{tituloEs(c.nombre || "")}</button>
+          </div>
+          <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs font-bold" style={ { color: "#5A6680" } }>
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={ movil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#fff" } }>{movil ? "📱 Móvil" : "🏠 Hogar"}</span>
             {numCopiar(c, movil) && (
               <button
                 type="button"
@@ -11640,23 +11674,42 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
                   const num = numCopiar(c, movil);
                   try { navigator.clipboard?.writeText(num).then(() => { setCopiadoSusId(c.id); setTimeout(() => setCopiadoSusId((x) => (x === c.id ? null : x)), 1500); }).catch(() => {}); } catch (err) {}
                 }}
-                className="font-mono font-bold rounded px-1.5 -my-1 py-1 shrink-0"
+                className="font-mono font-bold rounded px-1 -my-1 py-1 shrink-0 inline-flex items-center gap-1"
                 style={ { color: copiadoSusId === c.id ? "#001E62" : "#0B4A99", background: copiadoSusId === c.id ? "#E3EDFA" : "transparent", fontSize: 12, minHeight: 28, border: 0 } }
-              >{copiadoSusId === c.id ? "✓ Copiado" : "📋 " + numCopiar(c, movil)}</button>
+              >{copiadoSusId === c.id ? "✓ Copiado" : (
+                <>
+                  {numCopiar(c, movil)}
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" />
+                  </svg>
+                </>
+              )}</button>
             )}
-          </div>
-          <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs font-bold" style={ { color: "#5A6680" } }>
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={ movil ? { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } : { background: "#001E62", color: "#fff" } }>{movil ? "📱 Móvil" : "🏠 Hogar"}</span>
             {plan && <span>{plan}</span>}
             {vence && <span style={ { color: vence.c } }>{vence.t}</span>}
             {chipsCliente(c)}
           </div>
+          {ultimo && <div className="text-xs truncate" style={ { color: "#5A6680" } }>{fmtFecha(fechaLocalISO(new Date(ultimo.fecha)))}: {ultimo.texto}</div>}
         </div>
+        <div className="flex justify-end gap-2" style={ { flexBasis: "100%" } }>
         <button type="button" aria-label="Marcar como pagada" title="Ya pagó" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setConfirmFila({ c, estado: "pagada" }); }} className="shrink-0 flex items-center justify-center rounded-full font-extrabold" style={ { width: 38, height: 38, border: "2px solid #001E62", color: "#001E62", background: "#fff", fontSize: 18 } }>✓</button>
         {c.telefono && (
           <a href={`https://wa.me/${telefonoWhatsapp(c.whatsapp || c.telefono)}`} target="_blank" rel="noopener noreferrer" aria-label="Abrir chat de WhatsApp" onClick={(e) => { e.stopPropagation(); }} className="shrink-0 flex items-center justify-center rounded-full" style={ { width: 38, height: 38, border: "2px solid #001E62", fontSize: 18 } }>💬</a>
         )}
+        <button type="button" aria-label="Más opciones" aria-expanded={abierto} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMenuFila(abierto ? null : c.id); }} className="shrink-0 flex items-center justify-center rounded-full font-extrabold" style={ { width: 36, height: 36, border: "1px solid #001E62", color: "#001E62", background: abierto ? "#E3EDFA" : "#fff" } }>⋯</button>
+        </div>
       </label>
+      {abierto && (
+        <div className="ml-auto mt-1 rounded-xl bg-white text-sm" style={ { width: 230, maxWidth: "100%", border: "1px solid #001E62" } }>
+          {numeros.map((x) => (
+            <a key={x.d} href={"tel:+507" + x.d} onClick={() => setMenuFila(null)} className="flex justify-between gap-3 px-3 py-3" style={ { borderBottom: "1px solid #EEF2F9", color: "#001E62" } }>
+              <span>📞 Llamar</span><span style={ { color: "#5A6680" } }>{x.tel}</span>
+            </a>
+          ))}
+          <button type="button" onClick={() => { setMenuFila(null); setTextoFila(""); setComentarFila(c); } } className="w-full text-left px-3 py-3" style={ { color: "#001E62" } }>📝 Comentario</button>
+        </div>
+      )}
+      </div>
     );
   };
   const pagadosVista = periodoRescateActivo
@@ -11765,6 +11818,7 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
                 <p className="text-sm font-medium" style={ { color: "#001E62" } }>✓ Todos tus clientes de este ciclo ya pagaron su 1ra factura.</p>
               ) : (
                 <>
+              <div ref={marcaResumen} />
               <div style={ { position: "sticky", top: vista === "cobros" ? "calc(56px + env(safe-area-inset-top))" : 0, zIndex: 29, background: "#fff", borderBottom: "2px solid #001E62", borderRadius: "0 0 20px 20px", boxShadow: "0 8px 24px rgba(0,30,98,.22)", padding: "10px 16px 10px", margin: "-16px -16px 12px", maxHeight: "65vh", overflowY: "auto" } }>
                 {(() => {
                   const nPendB = enRiesgoHoy.length;
@@ -11817,21 +11871,31 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
                             </div>
                           </div>
                         </div>
-                        {esNuevoHoy && comisionConfirmadaHoy.completo && comisionConfirmadaHoy.pctClientesPonderado != null && (
-                          <AnillosRescate
-                            pcRef={rescateSeleccionados.length > 0 && comisionSimulada.completo ? comisionSimulada.pctClientesPonderado : comisionConfirmadaHoy.pctClientesPonderado}
-                            tramo={analisis ? analisis.tramo : null}
-                            ing={{
-                              meta: metaDineroHoy,
-                              pctRef: rescateSeleccionados.length > 0 && comisionSimulada.completo ? comisionSimulada.pctIngreso : comisionConfirmadaHoy.pctIngreso,
-                            }}
-                          />
-                        )}
+                        {esNuevoHoy && comisionConfirmadaHoy.completo && comisionConfirmadaHoy.pctClientesPonderado != null && (() => {
+                          const sim = rescateSeleccionados.length > 0 && comisionSimulada.completo ? comisionSimulada : comisionConfirmadaHoy;
+                          if (vista === "cobros" && resumenCorto) {
+                            return (
+                              <div className="text-xs font-bold" style={ { color: "#5A6680", marginTop: 4, height: 16 } }>
+                                Clientes {Math.round(sim.pctClientesPonderado)}%{metaDineroHoy > 0 && sim.pctIngreso != null ? ` · Ingresos ${Math.round(sim.pctIngreso)}%` : ""}
+                              </div>
+                            );
+                          }
+                          return (
+                            <div ref={anillosRef} style={ { display: "flow-root" } }>
+                              <AnillosRescate
+                                pcRef={sim.pctClientesPonderado}
+                                tramo={analisis ? analisis.tramo : null}
+                                ing={ { meta: metaDineroHoy, pctRef: sim.pctIngreso } }
+                              />
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   </>
                 )}
               </div>
+              {vista === "cobros" && resumenCorto && <div aria-hidden="true" style={ { height: altoAnillos.current, overflowAnchor: "none" } } />}
               {(() => {
                 const todos = [...rescateVencidosOrdenados, ...rescateEnPlazoOrdenados];
                 const nHogar = todos.filter((c) => !idsMovilHoy.has(c.id)).length;
@@ -11881,7 +11945,7 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
 
               {rescateVencidosOrdenados.length > 0 && (
                 <>
-                  <div className="text-xs font-semibold mb-1.5" style={ { color: "#B45309" } }>⛔ Ya vencidos — regularízalos de inmediato</div>
+                  <div className="text-xs font-semibold mb-1.5" style={ { color: "#B45309" } }>⛔ Vencidos</div>
                   <div className="flex flex-col gap-2 mb-3">
                     {vencidosVista.slice(0, limiteFilasCobro).map((c) => (
                       filaCobro(c)
@@ -11892,7 +11956,7 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
 
               {rescateEnPlazoOrdenados.length > 0 && Math.max(0, limiteFilasCobro - vencidosVista.length) > 0 && (
                 <>
-                  <div className="text-xs font-semibold mb-1.5" style={ { color: "#B45309" } }>⏳ Todavía en plazo</div>
+                  <div className="text-xs font-semibold mb-1.5" style={ { color: "#B45309" } }>⏳ En plazo</div>
                   <div className="flex flex-col gap-2 mb-4">
                     {enPlazoVista.slice(0, Math.max(0, limiteFilasCobro - vencidosVista.length)).map((c) => (
                       filaCobro(c)
@@ -11941,6 +12005,18 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
       </div>
       )}
       </div>
+      )}
+      {comentarFila && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center px-4" style={ { background: "rgba(0,0,0,.5)", paddingTop: "calc(72px + env(safe-area-inset-top))" } }>
+          <div className="bg-white rounded-lg p-3 w-full max-w-sm text-left">
+            <div className="text-sm font-bold mb-2 truncate" style={ { color: "#001E62" } }>📝 {comentarFila.nombre}</div>
+            <textarea autoFocus value={textoFila} onChange={(e) => setTextoFila(e.target.value)} rows={3} maxLength={300} placeholder="Ej: paga el 15" className="w-full rounded-md border p-2" style={ { borderColor: "#C9DAF2", fontSize: 16 } } />
+            <div className="flex gap-2 mt-2">
+              <button type="button" onClick={() => { if (!textoFila.trim()) return; onComentar(comentarFila.id, textoFila); setComentarFila(null); } } className="flex-1 py-2 rounded-md text-white font-medium text-sm" style={ { background: "#001E62" } }>Guardar</button>
+              <button type="button" onClick={() => setComentarFila(null)} className="flex-1 py-2 rounded-md border font-medium text-sm" style={ { borderColor: "#DFE5EF", color: "#374151" } }>Cancelar</button>
+            </div>
+          </div>
+        </div>
       )}
       {confirmFila && (
         <ConfirmarFacturaModal
