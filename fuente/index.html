@@ -13828,12 +13828,17 @@ function AvanceMetasCard({ onMarcarInstalado, onReprogramar, onCopiarMensaje, co
           const contenido = (
             <>
               <div className="px-2 pt-2 pb-2 text-left" style={ { flex: 1 } }>
-                <div className="flex items-baseline justify-between gap-1"><span className="text-[10.5px] font-bold uppercase" style={ { color: "#4A5878", letterSpacing: ".04em" } }>{etiqueta}{b.enlace ? " ›" : ""}</span>{b.meta ? <span className="text-[10.5px]" style={ { color: "#6B7794", fontVariantNumeric: "tabular-nums" } }>{Math.round((b.actual / b.meta) * 100)}%</span> : null}</div>
-                <div className="font-extrabold whitespace-nowrap" style={ { color: "#001E62", fontSize: tamano, lineHeight: 1, marginTop: 6, letterSpacing: "-0.04em", fontVariantNumeric: "tabular-nums" } }>{textoActual}</div>
+                <span className="text-[10.5px] font-bold uppercase whitespace-nowrap" style={ { color: "#4A5878", letterSpacing: ".04em" } }>{etiqueta}{b.enlace ? " ›" : ""}</span>
+                <div className="font-extrabold whitespace-nowrap flex items-center" style={ { color: "#001E62", fontSize: tamano, height: 36, lineHeight: 1, marginTop: 6, letterSpacing: "-0.04em", fontVariantNumeric: "tabular-nums" } }>{textoActual}</div>
                 <div className="text-[11px] mt-1 whitespace-nowrap" style={ { color: "#6B7794" } }>{b.meta ? "de " + b.fmt(b.meta) : "sin meta"}</div>
+                {b.meta ? (
+                  <div className="flex items-center gap-1.5" style={ { marginTop: 8 } } aria-hidden="true">
+                    <div style={ { flex: 1, height: 8, borderRadius: 99, background: "#E6EAF2", border: "1px solid #D3DBE8", overflow: "hidden" } }><div style={ { height: "100%", width: p + "%", background: "#0072CE", borderRadius: 99 } } /></div>
+                    <span className="text-[10.5px] font-bold" style={ { color: "#4A5878", fontVariantNumeric: "tabular-nums" } }>{Math.round((b.actual / b.meta) * 100)}%</span>
+                  </div>
+                ) : null}
               </div>
               <div className="px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap" style={ { background: "#F1F4F9", color: "#4A5878", borderTop: "1px solid #E6EAF2", textAlign: "left" } }>{textoFalta}</div>
-              <div style={ { height: 3, background: "#E6EAF2" } }><div style={ { height: 3, width: p + "%", background: "#0072CE" } } /></div>
             </>
           );
           const estilo = { border: "1px solid #DCE2EE", borderRadius: 8, overflow: "hidden", background: "white", minWidth: 0, display: "flex", flexDirection: "column", width: "100%", height: "100%", textAlign: "left", padding: 0 };
