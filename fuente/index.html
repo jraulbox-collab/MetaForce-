@@ -9623,31 +9623,17 @@ const DIAS_REFERIDOS_CLIENTE = 60;      // días después de la 1ra factura paga
 const PRECIO_BENEFICIO_MOVIL = "$20.70 más impuestos";
 const d8 = (t) => String(t || "").replace(/\D/g, "").slice(-8);
 function mensajeVentaFicha(c) {
-  return `Hola ${primerNombre(c)}, ${saludoSegunHora().toLowerCase()} 😊 Soy José Severino, su asesor de Tigo.
+  return `${saludoSegunHora()} 😊 Como en su casa ya tienen el internet con nosotros, pueden tener un plan de celular con *data ilimitada y minutos ilimitados a Tigo*, sin pagar nada por adelantado.
 
-Por ser cliente de nuestro internet, tiene un *plan de celular con precio especial*:
-
-📱 Datos ilimitados
-📞 Minutos ilimitados a Tigo
-☎️ 250 minutos a otros operadores
-
-No tiene que pagar nada por adelantado para activarlo. ✅ Si gasta mucho en recarga, este plan le conviene.
-
-Dígame, ¿con qué compañía tiene su línea... Tigo o Más Móvil?`;
+Una pregunta: ¿su número de celular es de Tigo o de otra compañía? Así le digo cuál es la mejor opción para usted.`;
 }
 // Segundo toque (momento de la 4ta factura): da el precio y pide el número para activarlo ya.
 function mensajeVentaMovil4(c) {
-  return `Hola ${primerNombre(c)}, ${saludoSegunHora().toLowerCase()} 😊 le habla José Severino de Tigo Panamá.
+  return `${saludoSegunHora()} 😊 Le cuento que hay un plan de celular con precio especial para clientes de internet, con data ilimitada, minutos ilimitados a Tigo y 250 minutos a otros operadores.
 
-Por ser cliente de nuestro internet, tiene un *plan de celular con precio especial: ${PRECIO_BENEFICIO_MOVIL.replace(" más", " al mes más")}*.
+Se lo puedo activar hoy mismo, sin pagar nada por adelantado. También puede ser para un familiar.
 
-📱 Datos ilimitados
-📞 Minutos ilimitados a Tigo
-☎️ 250 minutos a otros operadores
-
-Ya mismo lleno todo y se lo activo de inmediato. También puede ser para un familiar y no tiene que pagar nada por adelantado. ✅
-
-*¿Cuál es el número de la línea que desea activar?* 📲`;
+¿Le interesa que se lo active? 📲`;
 }
 // ¿Ya llegó el momento de la 4ta factura? (la ventana dura 30 días, para no ofrecerle a clientes viejos)
 function ofertaMovil4Lista(c) {
@@ -9657,16 +9643,31 @@ function ofertaMovil4Lista(c) {
   const d = daysFromToday(addDays(f4.vencimiento, -3));
   return d <= 0 && d >= -30;
 }
+// Barrio del cliente para el primer mensaje a un contacto: "LAS FLORES (CORREG. DE LAS CABRAS)" -> "Las Flores"
+function barrioParaMensaje(txt) {
+  const b = String(txt || "").replace(/\s*\(.*$/, "").trim();
+  return b ? tituloEs(b) : "";
+}
 function mensajeVentaPresentacionMovil(m, deHogar) {
   const t = deHogar ? "hogar" : tipoClienteMovil(m);
-  const servicio = deHogar ? "internet" : t === "convergencia" ? "internet y celular Pospago" : "celular Pospago";
-  return `${saludoSegunHora()}, mucho gusto, soy José Severino de Tigo Panamá.
+  let barrio = "";
+  try { barrio = barrioParaMensaje(deHogar ? leerBloqueTigo(m.observaciones).barrio : m.barrio); } catch (e) {}
+  const en = barrio ? ` en *${barrio}*` : "";
+  const nom = primerNombre(m);
+  if (deHogar) {
+    return `${saludoSegunHora()}. Soy José Severino de Tigo, el que le instaló el internet a ${nom}${en}.
 
-Recientemente le hice un contrato de ${servicio} a ${tituloEs(m.nombre || "")}.
+Le escribo porque, como en casa de ${nom} ya tienen internet con nosotros, usted también puede tener un plan de celular con precio especial: *data ilimitada y minutos ilimitados a Tigo*.
 
-Quiero ponerme a su orden: si me guarda en sus contactos y cuando necesite algún servicio de internet o celular, me puede escribir con confianza.
+Una pregunta: ¿su número es de Tigo o de otra compañía? Así le cuento qué le conviene. Y si no le interesa, sin problema.`;
+  }
+  const hizo = t === "convergencia" ? "el que le instaló el internet y le activó el celular a" : "el que le activó el plan de celular a";
+  const razon = t === "convergencia" ? `como ${nom} ya tiene su internet y su plan con nosotros` : `como ${nom} ya tiene su plan con nosotros`;
+  return `${saludoSegunHora()}. Soy José Severino de Tigo, ${hizo} ${nom}${en}.
 
-¿Me regala su nombre para guardarlo yo también?`;
+Le escribo porque, ${razon}, usted también puede tener un precio especial: en *celular* (data ilimitada y minutos ilimitados a Tigo) o en *internet para su casa*.
+
+Una pregunta: ¿qué le interesa más, el celular o el internet? Así le cuento solo lo que le sirva. Y si no le interesa, sin problema.`;
 }
 // Secuencia para los teléfonos extra de un cliente móvil: presentación (día 0), pregunta (día 3), recordatorio (30),
 // recomendados (60) y luego saludos de temporada. Cada toque se identifica con una "ronda" que empieza con "x".
@@ -9680,12 +9681,12 @@ const MIN_DIAS_ENTRE_TOQUES = 20;
 const DIAS_ENTRE_TIPS = 45;
 const DIAS_ANTES_CONTACTO_HOGAR = 2; // los contactos de un cliente Hogar empiezan 2 días después de instalar
 const TIPS_CONTACTO = [
-  { corto: "Router en buen lugar", texto: "Un tip para que su Wi-Fi llegue mejor: ponga el router en un lugar alto y en el centro de la casa, lejos del microondas y de paredes gruesas. Muchas veces el internet «no sirve» solo por dónde está el equipo." },
-  { corto: "Reiniciar el router", texto: "Un tip: si su internet va lento, apague el router, espere 30 segundos y préndalo de nuevo. Con eso se resuelven la mayoría de los problemas." },
-  { corto: "Batería del celular", texto: "Un tip para que la batería de su celular le dure más: baje el brillo de la pantalla y cierre las apps que no esté usando. Se nota desde el primer día." },
-  { corto: "Apps pesadas", texto: "Un tip: si su celular va lento o se le llena el espacio, vaya a Ajustes, revise cuáles apps ocupan más y desinstale las que no usa. Se nota enseguida." },
-  { corto: "Reiniciar el celular", texto: "Un tip: apague y prenda su celular una vez por semana. Libera memoria y arregla fallas pequeñas sin gastar nada." },
-  { corto: "Pagar sin filas", texto: "Un tip: puede pagar su factura de Tigo desde la app Mi Tigo, sin hacer filas ni salir de su casa. Si no la tiene, se la descarga gratis." },
+  { corto: "Batería del celular", texto: "Un tip por si le sirve: baje el brillo de la pantalla y cierre las apps que no esté usando. Así la batería de su celular le dura más." },
+  { corto: "Apps pesadas", texto: "Un tip por si le sirve: si su celular va lento o se le llena el espacio, vaya a Ajustes, revise cuáles apps ocupan más y desinstale las que no usa." },
+  { corto: "Reiniciar el celular", texto: "Un tip por si le sirve: apague y prenda su celular una vez por semana. Libera memoria y arregla fallas pequeñas sin gastar nada." },
+  { corto: "Verificación en dos pasos", texto: "Un tip por si le sirve: active la verificación en dos pasos de su WhatsApp (en Ajustes, Cuenta). Así nadie puede robarle la cuenta, aunque consigan su código." },
+  { corto: "No dar códigos", texto: "Un tip por si le sirve: nunca le dé a nadie el código de seis números que le llega por mensaje, ni de WhatsApp ni de su banco. Nadie serio se lo pide por chat." },
+  { corto: "Respaldo de fotos", texto: "Un tip por si le sirve: active el respaldo de sus fotos (Google Fotos o iCloud). Si se le pierde o daña el celular, no pierde nada." },
 ];
 function temporadasVigentes(hoyISO) {
   const y = hoyISO.slice(0, 4);
@@ -9693,6 +9694,23 @@ function temporadasVigentes(hoyISO) {
   return TEMPORADAS_CONTACTO.filter((t) => md >= t.ini && md <= t.fin).map((t) => ({ ronda: "xf" + y + "-" + t.tag, tag: t.tag, nombre: t.nombre }));
 }
 // Dado lo anotado de un teléfono extra, dice qué toque toca hoy: { ronda, estado: "pendiente"|"abierto", abiertoEn } o null.
+const TOPE_NUTRICION_DIA = 20; // saludos, tips y ofertas suaves que salen por día como máximo
+// Después del seguimiento de los 3 días: saludos de temporada, y tips u ofertas suaves (una de cada tres) con espacio entre ellos.
+function toqueMantenimiento(ex, hoyISO, baseDias, ultISO, claves) {
+  const dd = (iso) => -daysFromToday(fechaLocalISO(new Date(iso)));
+  const hecho = (r) => !!ex[r + "En"];
+  const salto = (r) => ex[r + "SaltoDia"] === hoyISO;
+  if (dd(ultISO) < MIN_DIAS_ENTRE_TOQUES) return null;
+  const t = temporadasVigentes(hoyISO).find((x) => !hecho(x.ronda) && !salto(x.ronda));
+  if (t) return { ronda: t.ronda, estado: "pendiente" };
+  const nOtros = claves.filter((k) => /^x(t|o)\d+En$/.test(k) || /^xf/.test(k)).length;
+  if (nOtros === 0 ? baseDias < 30 : dd(ultISO) < DIAS_ENTRE_TIPS) return null;
+  const nTips = claves.filter((k) => /^xt\d+En$/.test(k)).length;
+  const nOfertas = claves.filter((k) => /^xo\d+En$/.test(k)).length;
+  const rt = nOtros % 3 === 2 ? "xo" + nOfertas : "xt" + nTips;
+  return salto(rt) ? null : { ronda: rt, estado: "pendiente" };
+}
+// Contactos extra: seguimiento a los 3 días y luego el mantenimiento. Devuelve { ronda, estado, abiertoEn? } o null.
 function siguienteToqueContacto(ex, hoyISO) {
   const dd = (iso) => -daysFromToday(fechaLocalISO(new Date(iso)));
   const claves = Object.keys(ex).filter((k) => /^x.+En$/.test(k) && ex[k]);
@@ -9701,60 +9719,44 @@ function siguienteToqueContacto(ex, hoyISO) {
   }
   const base = dd(ex.abiertoEn);
   const ult = [ex.abiertoEn, ex.refAbiertoEn, ...claves.map((k) => ex[k])].filter(Boolean).sort().pop();
-  const hueco = dd(ult) >= MIN_DIAS_ENTRE_TOQUES;
-  const hecho = (r) => !!ex[r + "En"];
-  const salto = (r) => ex[r + "SaltoDia"] === hoyISO;
-  if (!hecho("x3") && base < 30) return base >= 3 && !salto("x3") ? { ronda: "x3", estado: "pendiente" } : null;
-  if (!hecho("x30") && base < 60) return base >= 30 && hueco && !salto("x30") ? { ronda: "x30", estado: "pendiente" } : null;
-  if (!hecho("x60") && base < 120) return base >= 60 && hueco && !salto("x60") ? { ronda: "x60", estado: "pendiente" } : null;
-  if (!hueco) return null;
-  const t = temporadasVigentes(hoyISO).find((x) => !hecho(x.ronda) && !salto(x.ronda));
-  if (t) return { ronda: t.ronda, estado: "pendiente" };
-  if (dd(ult) < DIAS_ENTRE_TIPS) return null;
-  const nTips = claves.filter((k) => /^xt\d+En$/.test(k)).length;
-  const rt = "xt" + nTips;
-  return salto(rt) ? null : { ronda: rt, estado: "pendiente" };
+  if (!ex["x3En"] && base < 30) return base >= 3 && ex["x3SaltoDia"] !== hoyISO ? { ronda: "x3", estado: "pendiente" } : null;
+  return toqueMantenimiento(ex, hoyISO, base, ult, claves);
 }
+// Clientes (titular Hogar o cliente Móvil): después de sus mensajes de venta siguen con saludos, tips y ofertas suaves.
+function siguienteToqueCliente(ex, f1Pagada, hoyISO) {
+  const dd = (iso) => -daysFromToday(fechaLocalISO(new Date(iso)));
+  const claves = Object.keys(ex).filter((k) => /^x.+En$/.test(k) && ex[k]);
+  for (const k of claves) {
+    if (fechaLocalISO(new Date(ex[k])) === hoyISO) return { ronda: k.slice(0, -2), estado: "abierto", abiertoEn: ex[k] };
+  }
+  const primero = ex.abiertoEn || f1Pagada;
+  if (!primero) return null;
+  const ult = [ex.abiertoEn, ex.m4AbiertoEn, ex.refAbiertoEn, ...claves.map((k) => ex[k])].filter(Boolean).sort().pop() || primero;
+  return toqueMantenimiento(ex, hoyISO, dd(primero), ult, claves);
+}
+const FIRMA_SALUDO = "Un abrazo, José Severino de Tigo.";
 function mensajeVentaToqueContacto(ronda) {
-  const s = saludoSegunHora() + ", le habla José Severino de Tigo Panamá.";
-  if (ronda === "x3") return `${s}
-
-Una pregunta rápida: ¿su línea de celular es de tarjeta o tiene un plan contratado?`;
-  if (ronda === "x30") return `${s}
-
-Le escribo para recordarle que estoy a su orden. Si necesita algo de internet o celular, o tiene alguna duda con su servicio, me escribe directo y le ayudo.`;
-  if (ronda === "x60") return `${s}
-
-Si conoce a algún familiar, amigo o vecino que necesite internet en casa o un plan de celular, con gusto lo atiendo con un buen precio. Solo tiene que pasarme su número o decirle que me escriba.`;
+  const s = saludoSegunHora();
+  if (ronda === "x3") return `${s}. Hace unos días le escribí sobre un precio especial en celular o internet. ¿Es mal momento para hablar de eso? Si prefiere, lo dejamos para otro día.`;
+  if (/^xo\d+$/.test(ronda)) return `${s} 😊 ¿Está buscando una línea de celular o internet para su casa? Si me cuenta qué necesita, le busco la mejor opción.`;
   if (/^xt\d+$/.test(ronda)) {
     const tp = TIPS_CONTACTO[parseInt(ronda.slice(2), 10) % TIPS_CONTACTO.length];
-    return `${s}
+    return `${s} 😊 ${tp.texto}
 
-${tp.texto}
-
-Cualquier cosa, estoy a su orden.`;
+Cualquier cosa de celular o internet, aquí estoy.`;
   }
   const tag = String(ronda).split("-")[1];
-  if (tag === "nav") return `${s}
-
-Le deseo una Feliz Navidad y un próspero Año Nuevo para usted y su familia. Sigo a su orden para cualquier cosa de internet o celular.`;
-  if (tag === "carn") return `${s}
-
-Que disfrute mucho los Carnavales con su familia. Cualquier cosa que necesite de internet o celular, estoy a su orden.`;
-  if (tag === "pat") return `${s}
-
-Le deseo unas felices Fiestas Patrias a usted y su familia. Sigo a su orden para cualquier cosa de internet o celular.`;
-  return `${s}
-
-Una pregunta: ¿ya tiene su internet en casa con nosotros?`;
+  if (tag === "nav") return `${s} 😊 Le deseo una Feliz Navidad y un próspero Año Nuevo para usted y su familia. ${FIRMA_SALUDO}`;
+  if (tag === "carn") return `${s} 😊 Que disfrute mucho los Carnavales con su familia. ${FIRMA_SALUDO}`;
+  if (tag === "pat") return `${s} 😊 Le deseo unas felices Fiestas Patrias a usted y su familia. ${FIRMA_SALUDO}`;
+  return `${s} 😊 Una pregunta: ¿en su casa ya tienen internet, o todavía no? Se lo pregunto porque tengo promociones de internet y quiero ver si le sirven.`;
 }
 function textoOfertaToqueContacto(ronda) {
-  if (ronda === "x3") return "Preguntar: ¿tarjeta o plan?";
-  if (ronda === "x30") return "Recordarle que estás a su orden";
-  if (ronda === "x60") return "Pedir recomendados";
+  if (ronda === "x3") return "Seguimiento: ¿es mal momento para hablar?";
+  if (/^xo\d+$/.test(ronda)) return "Preguntar: ¿busca celular o internet?";
   if (/^xt\d+$/.test(ronda)) return "Tip útil: " + TIPS_CONTACTO[parseInt(ronda.slice(2), 10) % TIPS_CONTACTO.length].corto;
   const t = TEMPORADAS_CONTACTO.find((x) => String(ronda).endsWith("-" + x.tag));
-  if (String(ronda).endsWith("-med")) return "Preguntar: ¿ya tiene internet con nosotros?";
+  if (String(ronda).endsWith("-med")) return "Preguntar: ¿ya tiene internet en casa?";
   return "Saludo: " + (t ? t.nombre : "fecha especial");
 }
 function mensajeVentaContacto(c) {
@@ -9786,9 +9788,7 @@ function mensajeVentaReferidosMovil(m) {
 Mi trabajo crece con las recomendaciones de clientes como usted. ¿Conoce a alguien que gaste mucho en tarjetas, o que necesite un plan barato de internet? Con solo su número, yo me encargo del resto y le escribo de su parte.`;
 }
 function mensajeVentaInternetMovil(m) {
-  return `Hola ${primerNombre(m)}, ${saludoSegunHora().toLowerCase()}. Soy José Severino, su asesor de Tigo.
-
-Le quería preguntar: ¿ya tienen internet en su casa? Si es así, ¿con qué compañía? Tengo ofertas de internet y puedo revisar si en Tigo les sale mejor, o ayudarles si aún no tienen.`;
+  return `${saludoSegunHora()} 😊 Una pregunta: ¿en su casa ya tienen internet, o todavía no? Se lo pregunto porque tengo promociones de internet y quiero ver si le sirven.`;
 }
 function mensajeVentaReferido(nombre) {
   const n = String(nombre || "").trim();
@@ -9867,6 +9867,12 @@ function calcularVentasHoy(clientes, convergencias, ahoraMs) {
       const ultimo = [e.abiertoEn, e.refAbiertoEn].filter(Boolean).sort().pop() || "";
       return { k: n.k, etiqueta: n.etiqueta, estado: e.noEscribir ? "no escribirle más" : ultimo ? `escrito ${haceTxt(ultimo)}` : "sin escribir" };
     });
+    const nutrirCliente = (n, e) => {
+      if (n.tipo !== "ficha" || numeros.some((x) => x.k === n.k)) return;
+      const toque = siguienteToqueCliente(e, c.f1_pagadaEn, hoyISO);
+      if (!toque) return;
+      numeros.push({ ...n, ronda: toque.ronda, estado: toque.estado, ...(toque.abiertoEn ? { abiertoEn: toque.abiertoEn } : { saltos: 0 }) });
+    };
     cand.forEach((n) => {
       const e = vm[n.k] || {};
       if (e.noEscribir) return;
@@ -9900,6 +9906,7 @@ function calcularVentasHoy(clientes, convergencias, ahoraMs) {
             numeros.push({ ...n, ronda: "movil4", estado: "pendiente", saltos: e.m4Saltos || 0 });
           }
         }
+        nutrirCliente(n, e);
         if (e.respondio) {
           if (!e.cerrado) seguimiento.push({ cliente: c, ...n, respondioEn: e.respondioEn || e.abiertoEn });
           return;
@@ -9929,6 +9936,7 @@ function calcularVentasHoy(clientes, convergencias, ahoraMs) {
         if (!e.refDescartado && c.f1_pagadaEn && -daysFromToday(fechaLocalISO(new Date(c.f1_pagadaEn))) >= DIAS_REFERIDOS_CLIENTE && e.refSaltoDia !== hoyISO) {
           PEDIR_REFERIDOS && numeros.push({ ...n, ronda: "referido", estado: "pendiente", saltos: e.refSaltos || 0 });
         }
+        nutrirCliente(n, e);
         return;
       }
       numeros.push({ ...n, estado: "pendiente" });
@@ -10032,6 +10040,11 @@ function calcularVentasHoy(clientes, convergencias, ahoraMs) {
       } else if (!internetPendiente && !abiertoHoy && diasDesde >= DIAS_REFERIDOS_CLIENTE && !e.refDescartado && e.refSaltoDia !== hoyISO) {
         PEDIR_REFERIDOS && items.push({ ...base, ronda: "referido", estado: "pendiente", saltos: e.refSaltos || 0 });
       }
+      // Después de sus mensajes de venta: saludos, tips y ofertas suaves.
+      if (!yaEsHogar && !internetPendiente) {
+        const toqueC = siguienteToqueCliente(e, m.f1_pagadaEn, hoyISO);
+        if (toqueC && !items.some((x) => x.ronda === toqueC.ronda)) items.push({ ...base, ronda: toqueC.ronda, estado: toqueC.estado, ...(toqueC.abiertoEn ? { abiertoEn: toqueC.abiertoEn } : { saltos: 0 }) });
+      }
     }
     items.forEach((it) => { it.ultimoISO = [e.abiertoEn, e.refAbiertoEn].filter(Boolean).sort().pop() || ""; });
     if (items.length) filas.push({ cliente: m, numeros: items, diasDesde, zona: 0, pagada, esMovil: true, plan: m.planNombre || "", barrio: (m.barrio || "").trim(), instalacion: m.fechaActivacion || "", otros: [] });
@@ -10064,6 +10077,12 @@ function calcularVentasHoy(clientes, convergencias, ahoraMs) {
     if (a.pagada && b.pagada) return b.pagada.localeCompare(a.pagada);
     return a.pagada ? -1 : b.pagada ? 1 : 0;
   });
+  // Saludos, tips y ofertas suaves: máximo TOPE_NUTRICION_DIA por día (los ya enviados hoy cuentan).
+  const esNutri = (n) => /^x(t|o|f)/.test(String(n.ronda || ""));
+  let cupoNutri = TOPE_NUTRICION_DIA - filas.reduce((a, f) => a + f.numeros.filter((x) => esNutri(x) && x.estado === "abierto").length, 0);
+  const filasConTope = filas.map((f) => ({ ...f, numeros: f.numeros.filter((x) => { if (!esNutri(x) || x.estado !== "pendiente") return true; if (cupoNutri > 0) { cupoNutri -= 1; return true; } return false; }) })).filter((f) => f.numeros.length > 0);
+  filas.length = 0;
+  filasConTope.forEach((f) => filas.push(f));
   const pendientes = filas.reduce((n, f) => n + f.numeros.filter((x) => x.estado === "pendiente" && x.frio).length, 0);
   const pendientesCalientes = filas.reduce((n, f) => n + f.numeros.filter((x) => x.estado === "pendiente" && !x.frio).length, 0);
   // ventas del mes por beneficio compartido (Match Digital cuyo titular es un cliente tuyo)
@@ -10186,6 +10205,7 @@ function FormReferido({ existe, onGuardar, onGuardarVarios, onCancelar }) {
 
 // Tipo de mensaje de una fila (para los filtros del panel)
 function tipoMensajeVenta(n) {
+  if (/^x(t|o|f)/.test(String(n.ronda || ""))) return "nutrir";
   if (n.deMovil) return "contactos";
   if (n.tipo === "referido") return "nuevos";
   if (n.ronda === "referido") return "pedir";
@@ -10204,14 +10224,15 @@ function detalleVentaCadena(n, f) {
   return L;
 }
 function ofertaVenta(n, f) {
-  if (n.deMovil) return n.ronda ? textoOfertaToqueContacto(n.ronda) : "Presentarte y que te guarde";
+  if (String(n.ronda || "")[0] === "x") return textoOfertaToqueContacto(n.ronda);
+  if (n.deMovil) return "Presentarte y preguntar";
   if (n.tipo === "referido") return "Ofertas de internet";
   if (n.ronda === "referido") {
     const conMovil = n.tipo === "movil" || (n.tipo === "ficha" && f.tieneMovil);
     return conMovil ? "Pedir un referido: recargas o internet" : "Pedir un referido: mudanza o cambio de internet";
   }
-  if (n.tipo === "movil") return "Preguntar por su internet";
-  if (n.ronda === "movil4") return "Plan móvil: $20.70, pedir el número";
+  if (n.tipo === "movil") return "Preguntar si tiene internet";
+  if (n.ronda === "movil4") return "Plan móvil: ver si le interesa";
   return "Plan móvil: precio especial";
 }
 const FILTROS_VENTAS = [
@@ -10220,6 +10241,7 @@ const FILTROS_VENTAS = [
   { k: "plan", icono: "📱", txt: "Plan móvil" },
   { k: "contactos", icono: "👥", txt: "Contactos" },
   { k: "internet", icono: "🏠", txt: "Internet" },
+  { k: "nutrir", icono: "🔔", txt: "Saludos y tips" },
   { k: "pedir", icono: "🤝", txt: "Pedir referidos" },
   { k: "respondieron", icono: "🔥", txt: "Respondieron" },
 ];
@@ -10319,7 +10341,7 @@ function SilenciarMensajes({ c, conInstalacion, onCambiar }) {
 }
 
 // Texto del mensaje de venta de un número (lo usan el panel de Ventas y el envío en cadena de Mensajes).
-const mensajeVentaDe = (n, c, f) => (n.deMovil ? (n.ronda ? mensajeVentaToqueContacto(n.ronda) : mensajeVentaPresentacionMovil(c, n.deHogar)) : n.tipo === "movil" ? (n.ronda === "referido" ? mensajeVentaReferidosMovil(c) : mensajeVentaInternetMovil(c)) : n.tipo === "ficha" ? (n.ronda === "referido" ? (f.tieneMovil ? mensajeVentaReferidosMovil(c) : mensajeVentaReferidosCliente(c)) : n.ronda === "movil4" ? mensajeVentaMovil4(c) : mensajeVentaFicha(c)) : n.tipo === "referido" ? mensajeVentaReferido(n.nombreRef) : n.ronda === "referido" ? mensajeVentaReferidos(c) : mensajeVentaContacto(c));
+const mensajeVentaDe = (n, c, f) => (String(n.ronda || "")[0] === "x" ? mensajeVentaToqueContacto(n.ronda) : n.deMovil ? (n.ronda ? mensajeVentaToqueContacto(n.ronda) : mensajeVentaPresentacionMovil(c, n.deHogar)) : n.tipo === "movil" ? (n.ronda === "referido" ? mensajeVentaReferidosMovil(c) : mensajeVentaInternetMovil(c)) : n.tipo === "ficha" ? (n.ronda === "referido" ? (f.tieneMovil ? mensajeVentaReferidosMovil(c) : mensajeVentaReferidosCliente(c)) : n.ronda === "movil4" ? mensajeVentaMovil4(c) : mensajeVentaFicha(c)) : n.tipo === "referido" ? mensajeVentaReferido(n.nombreRef) : n.ronda === "referido" ? mensajeVentaReferidos(c) : mensajeVentaContacto(c));
 
 function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, convergencias, onAbrir, onDeshacer, onNoEscribir, onRespondio, onCerrar, onSaltar, onAgregarReferido, onVerCliente, onVerMovil }) {
   const [ahora, setAhora] = useState(Date.now());
@@ -10525,7 +10547,8 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
         const key = `vta-${c.id}-${n.k}`;
         const msg = mensajeDe(n, c, f);
         const esRef = n.tipo === "referido";
-        const href = enlaceDe(n, c, f);
+        const copiaYChatLimpio = !!n.deMovil && typeof navigator !== "undefined" && !!navigator.clipboard && !!navigator.clipboard.writeText;
+        const href = copiaYChatLimpio ? `https://wa.me/${telefonoWhatsapp(n.tel)}` : enlaceDe(n, c, f);
         const bloqueado = n.frio && (llegoAlTope || esperando);
         const tipoM = FILTROS_VENTAS.find((x) => x.k === tipoMensajeVenta(n));
         const puedeSaltar = n.estado === "pendiente" && (n.ronda === "referido" || n.ronda === "movil" || n.ronda === "movil4" || String(n.ronda || "")[0] === "x");
@@ -10561,7 +10584,7 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
                     <a
                       href={href}
                       aria-label={"Enviar por WhatsApp a " + nombreFila}
-                      onClick={(e) => { e.stopPropagation(); if (onEnviarUno) { e.preventDefault(); onEnviarUno({ t: "v", id: c.id, k: n.k, ronda: n.ronda, link: href, nombre: nombreFila, et: "💬 Venta" }); } else onAbrir(c.id, n.k, n.ronda); } }
+                      onClick={(e) => { e.stopPropagation(); if (copiaYChatLimpio) { try { navigator.clipboard.writeText(msg).catch(() => {}); } catch (err) { /* sin portapapeles */ } } if (onEnviarUno) { e.preventDefault(); onEnviarUno({ t: "v", id: c.id, k: n.k, ronda: n.ronda, link: href, nombre: nombreFila, et: "💬 Venta" }); } else onAbrir(c.id, n.k, n.ronda); } }
                       className="flex items-center justify-center rounded-xl"
                       style={ { width: 48, height: 48, background: "#1FA855", color: "#fff", fontSize: 22, textDecoration: "none" } }
                     >
