@@ -17657,6 +17657,12 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
                   {estado}
                 </div>
                 <div className="text-xs mt-0.5" style={ { color: "#5A6680" } }>{h.label}</div>
+                {enviado && (
+                  <div className="flex items-center justify-between gap-2 mt-0.5">
+                    <a href={"https://wa.me/" + telefonoWhatsapp(c.whatsapp || c.telefono)} className="text-xs font-bold underline" style={ { color: "#0B4A99", minHeight: 36, lineHeight: "36px" } }>👁 Ver chat</a>
+                    <button type="button" onClick={() => confirmarAccion(null, "¿Deshacer el envío de ese aviso?", () => onEditar(c.id, { [`aviso_${h.key}`]: false }), { si: "↩ Sí, deshacer" })} className="text-xs font-bold underline" style={ { color: "#0B4A99", minHeight: 36 } }>↩ Deshacer envío</button>
+                  </div>
+                )}
                 {!enviado && disponible && !sinConfirmarCiclo && (
                   <>
                     <div className="flex gap-2 mt-2">
@@ -17691,6 +17697,12 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
                     {estado}
                   </div>
                   <div className="text-xs mt-0.5" style={ { color: "#5A6680" } }>3 días después de que se genera · vence {fmtFechaDia(fp.vence)}</div>
+                  {enviado && (
+                  <div className="flex items-center justify-between gap-2 mt-0.5">
+                    <a href={"https://wa.me/" + telefonoWhatsapp(c.whatsapp || c.telefono)} className="text-xs font-bold underline" style={ { color: "#0B4A99", minHeight: 36, lineHeight: "36px" } }>👁 Ver chat</a>
+                    <button type="button" onClick={() => confirmarAccion(null, "¿Deshacer el envío de ese recordatorio?", () => onEditar(c.id, { [`aviso_${fp.key}`]: false }), { si: "↩ Sí, deshacer" })} className="text-xs font-bold underline" style={ { color: "#0B4A99", minHeight: 36 } }>↩ Deshacer envío</button>
+                  </div>
+                )}
                   {!enviado && disponible && (
                     <>
                       <div className="flex gap-2 mt-2">
