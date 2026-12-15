@@ -3206,6 +3206,7 @@ function IconoBarra({ name, size = 24 }) {
   );
 }
 
+const EnviosContext = React.createContext([]);
 function App() {
   const [autenticado, setAutenticado] = useState(() => {
     try {
@@ -5171,6 +5172,7 @@ function App() {
   }
 
   return (
+    <EnviosContext.Provider value={envios}>
     <div className="min-h-screen flex flex-col md:flex-row font-sans" style={ { background: "#F3F6FB", color: "#001E62" } }>
       {pistaSwipe && (
         <div
@@ -6210,6 +6212,7 @@ function App() {
         style={ { display: "none" } }
       />
     </div>
+    </EnviosContext.Provider>
   );
 }
 
@@ -17430,7 +17433,13 @@ function pasaChipMovil(c, chip) {
 
 // Ficha de un Cliente Móvil (solo lectura): venta, facturación, match, contacto y mensajes.
 // "Editar cliente" abre el formulario de siempre; al guardar o cancelar se vuelve a esta ficha.
+function fechaEnvioMovil(envios, id, key) {
+  const f = (envios || []).filter((e) => e && e.clienteId === id && e.tipo === "marcar" && (e.key === "aviso_" + key || e.key === key)).map((e) => e.fecha).sort().pop();
+  return f ? "enviado " + fmtFechaHora(f) : "";
+}
 function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm, onEditar, onEliminar, hogarClientes, onAbrirHogar, movilesTodos, onAbrirMovil }) {
+  const enviosCtx = React.useContext(EnviosContext);
+  const [verTodosMsgsM, setVerTodosMsgsM] = useState(false);
   const [menu, setMenu] = useState(false);
   const [copiado, setCopiado] = useState(null);
   const [buscaHogar, setBuscaHogar] = useState(null);
@@ -17659,7 +17668,8 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
                 <div className="text-xs mt-0.5" style={ { color: "#5A6680" } }>{h.label}</div>
                 {enviado && (
                   <div className="flex items-center justify-between gap-2 mt-0.5">
-                    <a href={"https://wa.me/" + telefonoWhatsapp(c.whatsapp || c.telefono)} className="text-xs font-bold underline" style={ { color: "#0B4A99", minHeight: 36, lineHeight: "36px" } }>👁 Ver chat</a>
+                    <span className="text-xs flex items-center gap-2 flex-wrap" style={ { color: "#5A6680" } }>{fechaEnvioMovil(enviosCtx, c.id, h.key)}
+                    <a href={"https://wa.me/" + telefonoWhatsapp(c.whatsapp || c.telefono)} className="font-bold underline" style={ { color: "#0B4A99", minHeight: 36, lineHeight: "36px" } }>👁 Ver chat</a></span>
                     <button type="button" onClick={() => confirmarAccion(null, "¿Deshacer el envío de ese aviso?", () => onEditar(c.id, { [`aviso_${h.key}`]: false }), { si: "↩ Sí, deshacer" })} className="text-xs font-bold underline" style={ { color: "#0B4A99", minHeight: 36 } }>↩ Deshacer envío</button>
                   </div>
                 )}
@@ -17699,7 +17709,8 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
                   <div className="text-xs mt-0.5" style={ { color: "#5A6680" } }>3 días después de que se genera · vence {fmtFechaDia(fp.vence)}</div>
                   {enviado && (
                   <div className="flex items-center justify-between gap-2 mt-0.5">
-                    <a href={"https://wa.me/" + telefonoWhatsapp(c.whatsapp || c.telefono)} className="text-xs font-bold underline" style={ { color: "#0B4A99", minHeight: 36, lineHeight: "36px" } }>👁 Ver chat</a>
+                    <span className="text-xs flex items-center gap-2 flex-wrap" style={ { color: "#5A6680" } }>{fechaEnvioMovil(enviosCtx, c.id, fp.key)}
+                    <a href={"https://wa.me/" + telefonoWhatsapp(c.whatsapp || c.telefono)} className="font-bold underline" style={ { color: "#0B4A99", minHeight: 36, lineHeight: "36px" } }>👁 Ver chat</a></span>
                     <button type="button" onClick={() => confirmarAccion(null, "¿Deshacer el envío de ese recordatorio?", () => onEditar(c.id, { [`aviso_${fp.key}`]: false }), { si: "↩ Sí, deshacer" })} className="text-xs font-bold underline" style={ { color: "#0B4A99", minHeight: 36 } }>↩ Deshacer envío</button>
                   </div>
                 )}
@@ -17714,6 +17725,28 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
                 </div>
               );
             })}
+          </div>
+        );
+      })()}
+      {(() => {
+        const otros = mensajesOtrosDe(c);
+        if (!otros.length) return null;
+        return (
+          <div className="pt-2" style={ { borderTop: "1px solid #EEF2F9" } }>
+            <div className="text-xs font-extrabold mb-1" style={ { color: "#5A6680" } }>Otros mensajes enviados</div>
+            {(verTodosMsgsM ? otros : otros.slice(0, 5)).map((o, i) => (
+              <div key={i} className="py-1.5" style={ { borderTop: i ? "1px solid #EEF2F9" : "none" } }>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold" style={ { color: "#001E62" } }>{o.titulo}</span>
+                  {chip("✓ Abierto", AZUL)}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs" style={ { color: "#5A6680" } }>{fmtFechaHora(o.fecha)}{o.quien && o.quien !== "titular" ? " · " + o.quien : ""}</span>
+                  {o.tel && <a href={"https://wa.me/" + telefonoWhatsapp(o.tel)} className="text-xs font-bold underline" style={ { color: "#0B4A99", minHeight: 32, lineHeight: "32px" } }>👁 Ver chat</a>}
+                </div>
+              </div>
+            ))}
+            {otros.length > 5 && <button type="button" onClick={() => setVerTodosMsgsM(!verTodosMsgsM)} className="w-full text-xs font-bold py-2" style={ { color: "#0072CE" } }>{verTodosMsgsM ? "Ver menos" : "Ver todos (" + otros.length + ")"}</button>}
           </div>
         );
       })()}
