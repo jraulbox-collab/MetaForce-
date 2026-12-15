@@ -2112,14 +2112,10 @@ function planParaCliente(c) {
 function itemInstalacion(c) {
   return instalacionPorAvisar(c)
     ? { t: "in", id: c.id, link: whatsappLink(c, { texto: textoInstalacion(c) }), nombre: c.nombre, et: "🔧 Info de instalación" }
-    : { t: "in", key: "promo", id: c.id, link: whatsappLink(c, { texto: textoPromo(c) }), nombre: c.nombre, et: "🎁 Promo tras instalar" };
+    : { t: "in", key: "promo", id: c.id, link: whatsappLink(c, { texto: textoPromo(c) }), nombre: c.nombre, et: "🔍 Verificar instalación" };
 }
 function textoPromo(c) {
-  return `${saludoSegunHora()} ${primerNombre(c)}, gracias por la confianza, su instalación quedó lista ✅
-
-Mi compromiso ahora es darle seguimiento y apoyo cuando lo necesite, para que tenga una buena experiencia con nosotros.
-
-Yo consigo mis clientes gracias a personas como usted, que me recomiendan, y su apoyo significa mucho para mí. Le enviaré una promo que tengo: ¿podría compartirla en sus estados de WhatsApp?`;
+  return `${saludoSegunHora()} 😊 ¿Cómo le quedó todo con la instalación? ¿Su internet está funcionando bien? Cualquier cosa, me escribe y le ayudo.`;
 }
 function textoInstalacion(c) {
   const b = leerBloqueTigo(c.observaciones);
@@ -9318,7 +9314,7 @@ function BloqueInstalacionHoy({ lista, onEnviarUno, onMarcar, onPosponer, limite
         const f = esPromo ? c.fechaInstalacion : c.instalacionProgramada;
         const vencida = !esPromo && f < hoy;
         const cuando = esPromo ? (f === hoy ? "✅ Se instaló hoy" : "✅ Instalado " + fmtFechaDia(f)) : vencida ? "⚠ Ya venció" : f === hoy ? "📅 Se instala hoy" : f === addDays(hoy, 1) ? "📅 Se instala mañana" : "📅 " + fmtFechaDia(f);
-        const etiq = esPromo ? "🎁 Promo tras instalar" : "🔧 Info de instalación";
+        const etiq = esPromo ? "🔍 Verificar instalación" : "🔧 Info de instalación";
         const textoMsg = esPromo ? textoPromo(c) : textoInstalacion(c);
         const abre = abierta === c.id;
         return (
