@@ -4042,8 +4042,15 @@ function App() {
     registrarCambio({ entidad: "convergencia", tipo: "crear", etiqueta: nombre, despues: nueva, cambios: [], refId: nueva.id });
   }
 
-  function editarConvergencia(id, datos) {
+  function editarConvergencia(id, datos, opciones) {
     const antes = convergencias.find((c) => c.id === id);
+    // Marcar/desmarcar un aviso desde la ficha de Móvil también queda anotado (con fecha) en la bitácora de envíos.
+    if (antes && !(opciones && opciones.sinRegistro)) {
+      Object.keys(datos || {}).forEach((k) => {
+        if (!/^aviso_/.test(k) || !!antes[k] === !!datos[k]) return;
+        registrarEnvio({ tipo: datos[k] ? "marcar" : "desmarcar", clienteId: id, nombre: antes.nombre || "", key: k, origen: "ficha", movil: true });
+      });
+    }
     let normalizados = datos.tipo ? { ...datos, fullTigo: datos.tipo === "fulltigo" } : datos;
     if (antes && antes.cicloAuto && datos.cicloConfirmado === true) normalizados = { ...normalizados, cicloAuto: false, cicloAutoCorregido: !!datos.cicloManual };
     const despues = antes ? { ...antes, ...normalizados } : null;
@@ -4311,7 +4318,7 @@ function App() {
     const actual = convergencias.find((c) => c.id === id);
     diarioAgregar({ t: "m", id, key: `aviso_${key}` });
     registrarEnvio({ tipo: "marcar", clienteId: id, nombre: actual ? actual.nombre : "", key: `aviso_${key}`, origen: origen || "lista", movil: true });
-    editarConvergencia(id, { [`aviso_${key}`]: true });
+    editarConvergencia(id, { [`aviso_${key}`]: true }, { sinRegistro: true });
   }
 
   // Vuelve a aplicar las marcas del diario que todavía no figuran en lo sincronizado con la nube
