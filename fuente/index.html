@@ -9692,11 +9692,17 @@ function temporadasVigentes(hoyISO) {
 // Dado lo anotado de un teléfono extra, dice qué toque toca hoy: { ronda, estado: "pendiente"|"abierto", abiertoEn } o null.
 const TOPE_NUTRICION_DIA = 20; // saludos, tips y ofertas suaves que salen por día como máximo
 // Después del seguimiento de los 3 días: saludos de temporada, y tips u ofertas suaves (una de cada tres) con espacio entre ellos.
-function toqueMantenimiento(ex, hoyISO, baseDias, ultISO, claves) {
+function toqueMantenimiento(ex, hoyISO, baseDias, ultISO, claves, sinSaludos) {
   const dd = (iso) => -daysFromToday(fechaLocalISO(new Date(iso)));
   const hecho = (r) => !!ex[r + "En"];
   const salto = (r) => ex[r + "SaltoDia"] === hoyISO;
   if (dd(ultISO) < MIN_DIAS_ENTRE_TOQUES) return null;
+  if (sinSaludos) {
+    // Saludos y tips apagados: solo queda la oferta suave, cada ~3 meses.
+    if (dd(ultISO) < 90) return null;
+    const ro = "xo" + claves.filter((k) => /^xo\d+En$/.test(k)).length;
+    return salto(ro) ? null : { ronda: ro, estado: "pendiente" };
+  }
   const t = temporadasVigentes(hoyISO).find((x) => !hecho(x.ronda) && !salto(x.ronda));
   if (t) return { ronda: t.ronda, estado: "pendiente" };
   const nOtros = claves.filter((k) => /^x(t|o)\d+En$/.test(k) || /^xf/.test(k)).length;
@@ -9707,7 +9713,7 @@ function toqueMantenimiento(ex, hoyISO, baseDias, ultISO, claves) {
   return salto(rt) ? null : { ronda: rt, estado: "pendiente" };
 }
 // Contactos extra: seguimiento a los 3 días y luego el mantenimiento. Devuelve { ronda, estado, abiertoEn? } o null.
-function siguienteToqueContacto(ex, hoyISO) {
+function siguienteToqueContacto(ex, hoyISO, sinSaludos) {
   const dd = (iso) => -daysFromToday(fechaLocalISO(new Date(iso)));
   const claves = Object.keys(ex).filter((k) => /^x.+En$/.test(k) && ex[k]);
   for (const k of claves) {
@@ -9716,10 +9722,10 @@ function siguienteToqueContacto(ex, hoyISO) {
   const base = dd(ex.abiertoEn);
   const ult = [ex.abiertoEn, ex.refAbiertoEn, ...claves.map((k) => ex[k])].filter(Boolean).sort().pop();
   if (!ex["x3En"] && base < 30) return base >= 3 && ex["x3SaltoDia"] !== hoyISO ? { ronda: "x3", estado: "pendiente" } : null;
-  return toqueMantenimiento(ex, hoyISO, base, ult, claves);
+  return toqueMantenimiento(ex, hoyISO, base, ult, claves, sinSaludos);
 }
 // Clientes (titular Hogar o cliente Móvil): después de sus mensajes de venta siguen con saludos, tips y ofertas suaves.
-function siguienteToqueCliente(ex, f1Pagada, hoyISO) {
+function siguienteToqueCliente(ex, f1Pagada, hoyISO, sinSaludos) {
   const dd = (iso) => -daysFromToday(fechaLocalISO(new Date(iso)));
   const claves = Object.keys(ex).filter((k) => /^x.+En$/.test(k) && ex[k]);
   for (const k of claves) {
@@ -9728,7 +9734,7 @@ function siguienteToqueCliente(ex, f1Pagada, hoyISO) {
   const primero = ex.abiertoEn || f1Pagada;
   if (!primero) return null;
   const ult = [ex.abiertoEn, ex.m4AbiertoEn, ex.refAbiertoEn, ...claves.map((k) => ex[k])].filter(Boolean).sort().pop() || primero;
-  return toqueMantenimiento(ex, hoyISO, dd(primero), ult, claves);
+  return toqueMantenimiento(ex, hoyISO, dd(primero), ult, claves, sinSaludos);
 }
 const FIRMA_SALUDO = "Un abrazo, José Severino de Tigo.";
 function mensajeVentaToqueContacto(ronda) {
@@ -9865,7 +9871,7 @@ function calcularVentasHoy(clientes, convergencias, ahoraMs) {
     });
     const nutrirCliente = (n, e) => {
       if (n.tipo !== "ficha" || numeros.some((x) => x.k === n.k)) return;
-      const toque = siguienteToqueCliente(e, c.f1_pagadaEn, hoyISO);
+      const toque = siguienteToqueCliente(e, c.f1_pagadaEn, hoyISO, !!c.sinNutriMsg);
       if (!toque) return;
       numeros.push({ ...n, ronda: toque.ronda, estado: toque.estado, ...(toque.abiertoEn ? { abiertoEn: toque.abiertoEn } : { saltos: 0 }) });
     };
@@ -9984,7 +9990,7 @@ function calcularVentasHoy(clientes, convergencias, ahoraMs) {
       if (!ex.cerrado) seguimiento.push({ cliente: dueno1, ...nx, respondioEn: ex.respondioEn || ex.abiertoEn });
       return;
     }
-    const toque = siguienteToqueContacto(ex, hoyISO);
+    const toque = siguienteToqueContacto(ex, hoyISO, !!dueno1.sinNutriMsg);
     if (toque) {
       const tt = toque.abiertoEn ? new Date(toque.abiertoEn).getTime() : 0;
       if (toque.estado === "abierto" && tt) { hechosHoy += 1; if (tt > ultimaApertura) ultimaApertura = tt; }
@@ -10038,7 +10044,7 @@ function calcularVentasHoy(clientes, convergencias, ahoraMs) {
       }
       // Después de sus mensajes de venta: saludos, tips y ofertas suaves.
       if (!yaEsHogar && !internetPendiente) {
-        const toqueC = siguienteToqueCliente(e, m.f1_pagadaEn, hoyISO);
+        const toqueC = siguienteToqueCliente(e, m.f1_pagadaEn, hoyISO, !!m.sinNutriMsg);
         if (toqueC && !items.some((x) => x.ronda === toqueC.ronda)) items.push({ ...base, ronda: toqueC.ronda, estado: toqueC.estado, ...(toqueC.abiertoEn ? { abiertoEn: toqueC.abiertoEn } : { saltos: 0 }) });
       }
     }
@@ -10317,7 +10323,8 @@ function SilenciarMensajes({ c, conInstalacion, onCambiar }) {
   const tipos = [
     { campo: "sinCobroMsg", ico: "💵", nombre: "Cobros" },
     { campo: "sinVentaMsg", ico: "💬", nombre: "Ventas" },
-    ...(conInstalacion ? [{ campo: "sinInstMsg", ico: "🔧", nombre: "Instalación" }] : []),
+    ...(conInstalacion ? [{ campo: "sinInstMsg", ico: "🔧", nombre: "Instalar" }] : []),
+    { campo: "sinNutriMsg", ico: "👋", nombre: "Saludos", largo: "saludos y tips" },
   ];
   return (
     <div className="flex gap-1.5 mb-1">
@@ -10325,9 +10332,9 @@ function SilenciarMensajes({ c, conInstalacion, onCambiar }) {
         const off = !!c[t.campo];
         return (
           <button key={t.campo} type="button" onClick={() => onCambiar({ [t.campo]: !off })} aria-pressed={off}
-            aria-label={(off ? "Activar" : "Silenciar") + " mensajes de " + t.nombre}
-            className="flex-1 min-w-0 text-xs font-bold rounded-full whitespace-nowrap"
-            style={ { minHeight: 34, background: off ? "#001E62" : "#fff", color: off ? "#FFD100" : "#001E62", border: "1.5px solid #001E62" } }>
+            aria-label={(off ? "Activar" : "Silenciar") + " mensajes de " + (t.largo || t.nombre)}
+            className="flex-1 min-w-0 font-bold rounded-full whitespace-nowrap"
+            style={ { minHeight: 32, fontSize: 11.5, padding: "0 4px", background: off ? "#001E62" : "#fff", color: off ? "#FFD100" : "#001E62", border: "1.5px solid #001E62" } }>
             <span aria-hidden="true">{off ? "🔕" : "🔔"}</span> {t.nombre}
           </button>
         );
