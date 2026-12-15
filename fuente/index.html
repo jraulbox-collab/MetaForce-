@@ -4912,9 +4912,12 @@ function App() {
     // Grupos para poder elegir en cualquier momento qué tipo enviar; la 1ra factura va primero.
     items.forEach((it, k) => { it.o = k; if (!it.grupo) it.grupo = it.t === "v" ? "ventas" : it.t === "in" ? "inst" : "cobro"; });
     items.sort((a, b) => (PRIO_GRUPO[a.grupo] - PRIO_GRUPO[b.grupo]) || (a.o - b.o));
+    // Si hay un tipo seleccionado (Cobros, Ventas o Instalación) se envía solo ese; sin selección, todos.
+    const grupoSel = { cobros: "cobro", ventas: "ventas", instalacion: "inst" }[seccionMensajes];
+    const lista = grupoSel ? items.filter((it) => it.grupo === grupoSel) : items;
     // Los que ya se abrieron antes no entran a la cadena: se revisan al final.
-    const nuevos = items.filter((it) => !aperturaDe(it));
-    guardarRevisar(items.filter((it) => aperturaDe(it) && it.t !== "ch" && it.t !== "cm"));
+    const nuevos = lista.filter((it) => !aperturaDe(it));
+    guardarRevisar(lista.filter((it) => aperturaDe(it) && it.t !== "ch" && it.t !== "cm"));
     if (!nuevos.length) return;
     if (nuevos.length > 1) { guardarCadena({ items: nuevos, i: 0, env: 0, sal: 0, pausa: true }); return; }
     guardarCadena({ items: nuevos, i: 0, env: 0, sal: 0 });
@@ -5890,7 +5893,10 @@ function App() {
                       className="w-full rounded-xl text-white font-extrabold disabled:opacity-50"
                       style={ { background: "#001E62", minHeight: 52, fontSize: 16 } }
                     >
-                      ▶ Empezar a enviar ({total})
+                      {(() => {
+                        const sel = { cobros: ["Cobros", nCobros], ventas: ["Ventas", nVentas], instalacion: ["Instalación", nInstal] }[seccionMensajes];
+                        return sel && sel[1] > 0 ? "▶ Empezar a enviar " + sel[0] + " (" + sel[1] + ")" : "▶ Empezar a enviar (" + total + ")";
+                      })()}
                     </button>
                   </div>
                 )}
@@ -5899,17 +5905,17 @@ function App() {
           })()}
           {conteoMsj && conteoMsj.total > 0 && [conteoMsj.nCobros, conteoMsj.nVentas, conteoMsj.nInstal].filter((n) => n > 0).length > 1 && (
           <div className="flex gap-2 mb-4 overflow-x-auto" role="tablist" data-no-swipe="" style={ { WebkitOverflowScrolling: "touch" } }>
-            {[["todos", "Todos", conteoMsj.total], ["cobros", "💵 Cobros", conteoMsj.nCobros], ["ventas", "💬 Ventas", conteoMsj.nVentas], ["instalacion", "🔧 Instalación", conteoMsj.nInstal]].filter(([k, , n]) => k === "todos" || n > 0).map(([k, t, n]) => (
+            {[["cobros", "💵 Cobros", conteoMsj.nCobros], ["ventas", "💬 Ventas", conteoMsj.nVentas], ["instalacion", "🔧 Instalación", conteoMsj.nInstal]].filter(([, , n]) => n > 0).map(([k, t, n]) => (
               <button
                 key={k}
                 type="button"
                 role="tab"
                 aria-selected={seccionMensajes === k}
-                onClick={() => setSeccionMensajes(k)}
+                onClick={() => setSeccionMensajes(seccionMensajes === k ? "todos" : k)}
                 className="shrink-0 text-sm font-extrabold rounded-full px-3.5"
                 style={ { minHeight: 40, whiteSpace: "nowrap", ...(seccionMensajes === k ? { background: "#001E62", color: "#fff", border: "1.5px solid #001E62" } : { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" }) } }
               >
-                {t}{k !== "todos" && n !== null && n > 0 ? ` ${n}` : ""}
+                {t}{n !== null && n > 0 ? ` ${n}` : ""}
               </button>
             ))}
           </div>
