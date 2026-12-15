@@ -4958,10 +4958,10 @@ function App() {
     const c = cadena;
     if (!c) return;
     let env = c.env;
-    if (c.prev) { marcarItemCadena(c.prev); env += 1; } // seguir adelante da por enviado el anterior
+    if (c.prev) { marcarItemCadena(c.prev); quitarApertura(c.prev); env += 1; } // seguir adelante da por enviado el anterior
     const cur = c.items[c.i];
     if (cur) {
-      if (marcar) { marcarItemCadena(cur); env += 1; }
+      if (marcar) { marcarItemCadena(cur); quitarApertura(cur); env += 1; }
       else quitarApertura(cur); // dijiste que no se envió: no cuenta como abierto
     }
     const sal = c.sal + (cur && !marcar ? 1 : 0);
@@ -16685,6 +16685,7 @@ function ClienteDetalle({
 }) {
   const { datos: datosBarrios } = useBarrios(ajustesBarrios);
   const [verTodosContactos, setVerTodosContactos] = useState(false);
+  const [deshacerEnvioKey, setDeshacerEnvioKey] = useState(""); // aviso cuyo "deshacer envío" espera confirmación
   const [mostrarPenalizar, setMostrarPenalizar] = useState(false);
   const [motivoPenal, setMotivoPenal] = useState("");
   const [mostrarCancelar, setMostrarCancelar] = useState(false);
@@ -17150,7 +17151,20 @@ function ClienteDetalle({
                     <span className="text-sm font-semibold" style={ { color: "#001E62" } }>{m.tag} {m.corto || m.label}{m.fn > 1 ? " · " + ORDINAL[m.fn] : ""}</span>
                     {estado}
                   </div>
-                  {evEnv && <div className="text-xs mt-0.5" style={ { color: "#5A6680" } }>enviado {fmtFechaHora(evEnv)}</div>}
+                  {m.enviado && (
+                    <div className="flex items-center justify-between gap-2 mt-0.5">
+                      <span className="text-xs" style={ { color: "#5A6680" } }>{evEnv ? "enviado " + fmtFechaHora(evEnv) : ""}</span>
+                      {deshacerEnvioKey === m.key ? (
+                        <span className="flex items-center gap-2 text-xs font-bold">
+                          <span style={ { color: "#001E62" } }>¿Deshacer el envío?</span>
+                          <button type="button" onClick={() => { onMarcarEnviado(cliente.id, m.key); setDeshacerEnvioKey(""); } } className="rounded-lg px-3 font-extrabold" style={ { minHeight: 36, background: "#001E62", color: "#FFD100" } }>Sí</button>
+                          <button type="button" onClick={() => setDeshacerEnvioKey("")} className="rounded-lg px-3 font-bold" style={ { minHeight: 36, background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } }>No</button>
+                        </span>
+                      ) : (
+                        <button type="button" onClick={() => setDeshacerEnvioKey(m.key)} className="text-xs font-bold underline" style={ { color: "#0B4A99", minHeight: 36 } }>↩ Deshacer envío</button>
+                      )}
+                    </div>
+                  )}
                   {!m.enviado && !espera && m.pendienteHoy && (
                     <>
                       <div className="mt-1"><FranjaPrimeraFactura milestone={m} cliente={cliente} /></div>
