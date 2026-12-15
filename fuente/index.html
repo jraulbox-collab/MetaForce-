@@ -3643,7 +3643,11 @@ function App() {
     clientesCalc.forEach((c) => {
       c.facturas.forEach((f) => {
         f.milestones.forEach((m) => {
-          if (m.pendienteHoy) list.push({ cliente: c, factura: f, milestone: m });
+          if (!m.pendienteHoy) return;
+          // Si de esta factura ya se envió un aviso más reciente, los más viejos ya no se ofrecen.
+          const FAC = ["d1", "t15", "t3", "d3"];
+          if (FAC.includes(m.type) && f.milestones.some((x) => x.enviado && FAC.includes(x.type) && String(x.triggerDate) > String(m.triggerDate))) return;
+          list.push({ cliente: c, factura: f, milestone: m });
         });
       });
     });
