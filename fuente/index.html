@@ -7542,7 +7542,7 @@ function BotonExplicarProrrateo({ texto, faltaCiclo }) {
 // Estadísticas del historial, en páginas que se deslizan de lado. Cada fila abre su lista de clientes.
 // La tarjeta arranca en una página distinta cada vez que se abre la app (o al volver
 // después de 5 minutos o más). Mientras la usas, se queda donde la dejaste.
-const PAGINAS_STATS = 10;
+const PAGINAS_STATS = 9;
 const memoriaStats = { pag: 0 };
 function avanzarPaginaStats() {
   let ultima = -1;
@@ -7570,7 +7570,8 @@ function nombreRondaVenta(r) {
   if (/^xf/.test(r)) return "Saludos";
   return r;
 }
-function estadisticaMensajesVenta(clientes, convergencias) {
+function estadisticaMensajesVenta(clientes, convergencias, desde) {
+  const dMs = desde ? new Date(desde).getTime() : 0;
   const ventaPorNum = new Map(); // d8 -> { id, fecha }
   const fechaDe = (x) => x.creadoEn || x.fechaActivacion || x.fechaInstalacion || x.fechaIngreso || "";
   const reg = (x, tels) => tels.forEach((t) => { const k = d8(t); if (k.length < 7) return; (ventaPorNum.get(k) || ventaPorNum.set(k, []).get(k)).push({ id: x.id, fecha: fechaDe(x) }); });
@@ -7585,7 +7586,7 @@ function estadisticaMensajesVenta(clientes, convergencias) {
     if (e.abiertoEn) ev.push({ f: e.abiertoEn, t: "Primer mensaje" });
     if (e.m4AbiertoEn) ev.push({ f: e.m4AbiertoEn, t: "Plan de celular" });
     Object.keys(e).forEach((x) => { if (/^x.+En$/.test(x) && e[x]) ev.push({ f: e[x], t: nombreRondaVenta(x.slice(0, -2)) }); });
-    ev.forEach((v) => { if (!isNaN(new Date(v.f).getTime())) { (numeros.get(k + "|" + owner.id) || numeros.set(k + "|" + owner.id, { k, owner: owner.id, ev: [] }).get(k + "|" + owner.id)).ev.push(v); sumar(v.t, "enviados"); } });
+    ev.forEach((v) => { if (!isNaN(new Date(v.f).getTime()) && new Date(v.f).getTime() >= dMs) { (numeros.get(k + "|" + owner.id) || numeros.set(k + "|" + owner.id, { k, owner: owner.id, ev: [] }).get(k + "|" + owner.id)).ev.push(v); sumar(v.t, "enviados"); } });
   });
   (clientes || []).forEach(lee);
   (convergencias || []).forEach(lee);
@@ -7724,7 +7725,6 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas, onAbrir,
     ciclo: tasas((c) => (c.cicloFacturacion ? "Ciclo " + c.cicloFacturacion : "")),
   };
 
-  const msgV = estadisticaMensajesVenta(clientes, convergencias);
   const paginas = [
     { t: "⏱️ Tiempo de instalación", c: <>
       {filas.map((m, i) => fila(m.k, m.n, m.dias, maxDe(filas, (x) => x.dias), m.dias === null ? "sin datos" : <><b>{d1(m.dias)} d</b> · {m.conDias}</>, colorMes(i), abrirLista("Instalación · " + m.n, delMes(m.k), txtDias)))}
@@ -7777,11 +7777,6 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas, onAbrir,
     { t: "🚫 Canceladas y penalizadas", c: <>
       {porMesFuera.map((m, i) => fila(m.k, NOM[parseInt(m.k.slice(5), 10) - 1], m.n, maxDe(porMesFuera, (x) => x.n), <b>{m.n}</b>, "#B45309", abrirLista("Canceladas · " + NOM[parseInt(m.k.slice(5), 10) - 1], fuera.filter((x) => x.mes === m.k).map((x) => x.c), motivo)))}
       {nota(motivos.length ? "Motivos: " + motivos.map((x) => x[0] + " " + x[1]).join(" · ") : "Sin canceladas en estos meses.")}
-    </> },
-    { t: "📲 Mensajes de venta", c: <>
-      {fila("tot", "Números abiertos", msgV.ventas, Math.max(msgV.abiertos, 1), <><b>{msgV.abiertos ? Math.round((msgV.ventas / msgV.abiertos) * 100) : 0}%</b> · {msgV.ventas}/{msgV.abiertos}</>, "#0072CE")}
-      {msgV.porTipo.map((x, i) => fila("t" + i, x.nombre, x.ventas, Math.max(x.enviados, 1), <><b>{Math.round((x.ventas / Math.max(x.enviados, 1)) * 100)}%</b> · {x.ventas}/{x.enviados}</>, colorMes(i)))}
-      {nota(msgV.abiertos ? "Venta = el número abierto aparece después como línea o cliente; se le cuenta al último mensaje antes de la venta. " + (msgV.dias === null ? "" : "Promedio " + d1(msgV.dias) + " días entre el último mensaje y la venta. ") + "Si la línea sale con otro número, no se cuenta." : "Aún no hay mensajes de venta abiertos con fecha.")}
     </> },
     { t: "💵 ARPU", c: <>
       {filas.map((m, i) => fila(m.k, m.n, m.ticket, maxDe(filas, (x) => x.ticket), m.ticket === null ? "sin datos" : <b>${m.ticket.toFixed(2)}</b>, colorMes(i), abrirLista("ARPU · " + m.n, delMes(m.k), (c) => "$" + (Number(c.montoMensual) || 0).toFixed(2))))}
@@ -10826,6 +10821,8 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
 }
 
 function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarInstalacion, onCopiarMensajeInstalacion, copiedKey, onMarcarAbono, periodoDash: periodoDashProp, onPeriodoDash, ordenDashboard, onOrdenDashboard, modoOrden: modoOrdenProp, onModoOrden, umbralProrrateo = 25, stats, clientes, metas, onActualizarMeta, convergencias, onNuevo, onVerClientes, onActualizarEstadoFactura, onCopiarSuscriptor, copiedSubKey, onDescartarCliente, onConfirmarRescate, onMarcarMovilPagada, onDesmarcarMovilPagada, vista = "dashboard", onIrACobros, onIrAMensajes, msgHoy, onAbrirComision, onIrAVentas, onVerCliente, onAbrirBarrios, clientesBarrios, ajustesBarrios, visitasBarrios, onReportarVisita, prospectosBarrios, onAbrirProspectos }) {
+  const [vmTotal, setVmTotal] = useState(false); // tarjeta Ventas por mensajes: Mes / Total
+  const [vmDetalle, setVmDetalle] = useState(false);
   const periodoActual = periodoComision(fechaLocalISO(new Date()));
   const [periodoLocal, setPeriodoLocal] = useState(() => (memoriaDashboard.retorno && memoriaDashboard.periodo ? memoriaDashboard.periodo : periodoComision(fechaLocalISO(new Date()))));
   const periodoVisto = periodoDashProp || periodoLocal;
@@ -13526,6 +13523,37 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
               {dato(`${vh.referidos.guardados} · ${vh.referidos.contrataron}`, "referidos guardados · ya son clientes")}
               {dato(vh.ventasMes.total, "ventas por beneficio compartido")}
             </div>
+            {(() => {
+              const d0 = new Date(); d0.setDate(1); d0.setHours(0, 0, 0, 0);
+              const ev = estadisticaMensajesVenta(clientes, convergencias, vmTotal ? null : d0.toISOString());
+              const pct = ev.abiertos ? Math.round((ev.ventas / ev.abiertos) * 100) : 0;
+              return (
+                <div className="mt-3 pt-3" style={ { borderTop: "1px solid #EEF2F9" } } onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold" style={ { color: "#001E62" } }>📲 Números abiertos que se activaron</span>
+                    <span className="flex gap-1">
+                      {[[false, "Mes"], [true, "Total"]].map(([v, n]) => (
+                        <button key={n} type="button" aria-pressed={vmTotal === v} onClick={() => setVmTotal(v)} className="rounded-lg text-xs font-bold px-3" style={ { minHeight: 32, background: vmTotal === v ? "#001E62" : "#F3F6FB", color: vmTotal === v ? "#FFD100" : "#374151" } }>{n}</button>
+                      ))}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="text-2xl font-extrabold tabular-nums" style={ { color: "#001E62" } }>{ev.ventas}</span>
+                    <span className="text-sm" style={ { color: "#5A6680" } }>de {ev.abiertos} · <b>{pct}%</b>{ev.dias !== null ? " · " + ev.dias.toFixed(1) + " días en promedio" : ""}</span>
+                  </div>
+                  {ev.porTipo.length > 0 && (
+                    <button type="button" onClick={() => setVmDetalle(!vmDetalle)} className="text-xs font-bold underline mt-1" style={ { color: "#0B4A99", minHeight: 32 } }>{vmDetalle ? "Ocultar detalle" : "Ver detalle por mensaje"}</button>
+                  )}
+                  {vmDetalle && ev.porTipo.map((x, i) => (
+                    <div key={i} className="flex items-center justify-between gap-2 py-1 text-sm" style={ { borderTop: "1px solid #EEF2F9" } }>
+                      <span style={ { color: "#001E62" } }>{x.nombre}</span>
+                      <span className="tabular-nums" style={ { color: "#5A6680" } }><b style={ { color: "#001E62" } }>{Math.round((x.ventas / Math.max(x.enviados, 1)) * 100)}%</b> · {x.ventas}/{x.enviados}</span>
+                    </div>
+                  ))}
+                  {vmDetalle && <div className="text-xs mt-1" style={ { color: "#5A6680" } }>La venta se cuenta al último mensaje antes de activarse. Si la línea sale con otro número, no se detecta.</div>}
+                </div>
+              );
+            })()}
           </TarjetaA>
         );
       })())}
