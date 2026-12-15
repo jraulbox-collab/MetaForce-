@@ -7542,7 +7542,7 @@ function BotonExplicarProrrateo({ texto, faltaCiclo }) {
 // Estadísticas del historial, en páginas que se deslizan de lado. Cada fila abre su lista de clientes.
 // La tarjeta arranca en una página distinta cada vez que se abre la app (o al volver
 // después de 5 minutos o más). Mientras la usas, se queda donde la dejaste.
-const PAGINAS_STATS = 9;
+const PAGINAS_STATS = 10;
 const memoriaStats = { pag: 0 };
 function avanzarPaginaStats() {
   let ultima = -1;
@@ -7561,6 +7561,48 @@ avanzarPaginaStats();
     window.dispatchEvent(new Event("mf-stats-pagina"));
   });
 })();
+// Estadística de ventas por mensaje: un número al que se le abrió un mensaje de venta y que después aparece como
+// línea de Móvil o cliente nuevo con ese mismo número cuenta como venta (se calcula, no se guarda nada aparte).
+function nombreRondaVenta(r) {
+  if (r === "x3") return "Seguimiento";
+  if (/^xo/.test(r)) return "Oferta suave";
+  if (/^xt/.test(r)) return "Tips";
+  if (/^xf/.test(r)) return "Saludos";
+  return r;
+}
+function estadisticaMensajesVenta(clientes, convergencias) {
+  const ventaPorNum = new Map(); // d8 -> { id, fecha }
+  const fechaDe = (x) => x.creadoEn || x.fechaActivacion || x.fechaInstalacion || x.fechaIngreso || "";
+  const reg = (x, tels) => tels.forEach((t) => { const k = d8(t); if (k.length < 7) return; (ventaPorNum.get(k) || ventaPorNum.set(k, []).get(k)).push({ id: x.id, fecha: fechaDe(x) }); });
+  (clientes || []).forEach((c) => reg(c, [c.telefono, c.whatsapp]));
+  (convergencias || []).forEach((m) => reg(m, [m.telefono, m.whatsapp]));
+  const porTipo = {};
+  const sumar = (t, campo) => { (porTipo[t] || (porTipo[t] = { nombre: t, enviados: 0, ventas: 0 }))[campo] += 1; };
+  const numeros = new Map(); // d8 -> eventos
+  const lee = (owner) => Object.entries(owner.ventaMsg || {}).forEach(([k, e]) => {
+    if (!e) return;
+    const ev = [];
+    if (e.abiertoEn) ev.push({ f: e.abiertoEn, t: "Primer mensaje" });
+    if (e.m4AbiertoEn) ev.push({ f: e.m4AbiertoEn, t: "Plan de celular" });
+    Object.keys(e).forEach((x) => { if (/^x.+En$/.test(x) && e[x]) ev.push({ f: e[x], t: nombreRondaVenta(x.slice(0, -2)) }); });
+    ev.forEach((v) => { if (!isNaN(new Date(v.f).getTime())) { (numeros.get(k + "|" + owner.id) || numeros.set(k + "|" + owner.id, { k, owner: owner.id, ev: [] }).get(k + "|" + owner.id)).ev.push(v); sumar(v.t, "enviados"); } });
+  });
+  (clientes || []).forEach(lee);
+  (convergencias || []).forEach(lee);
+  let ventas = 0; let sumaDias = 0; const contados = new Set();
+  numeros.forEach((n) => {
+    const venta = (ventaPorNum.get(n.k) || []).filter((v) => v.id !== n.owner && v.fecha && !isNaN(new Date(v.fecha).getTime())).sort((a, b) => (a.fecha < b.fecha ? -1 : 1))[0];
+    if (!venta) return;
+    const tv = new Date(venta.fecha).getTime();
+    const antes = n.ev.filter((v) => new Date(v.f).getTime() <= tv).sort((a, b) => (a.f < b.f ? -1 : 1));
+    if (!antes.length) return;
+    const ult = antes[antes.length - 1];
+    sumar(ult.t, "ventas");
+    if (!contados.has(n.k)) { contados.add(n.k); ventas += 1; sumaDias += Math.max(0, Math.round((tv - new Date(ult.f).getTime()) / 86400000)); }
+  });
+  const abiertos = new Set(Array.from(numeros.values()).map((n) => n.k)).size;
+  return { abiertos, ventas, dias: ventas ? sumaDias / ventas : null, porTipo: Object.values(porTipo).sort((a, b) => b.enviados - a.enviados) };
+}
 function EstadisticasTarjeta({ clientes, activos, convergencias, metas, onAbrir, diasSemana, modoDia, onModoDia }) {
   const [pag, setPag] = useState(memoriaStats.pag);
   const [detalle, setDetalle] = useState(null); // { titulo, items }
@@ -7682,6 +7724,7 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas, onAbrir,
     ciclo: tasas((c) => (c.cicloFacturacion ? "Ciclo " + c.cicloFacturacion : "")),
   };
 
+  const msgV = estadisticaMensajesVenta(clientes, convergencias);
   const paginas = [
     { t: "⏱️ Tiempo de instalación", c: <>
       {filas.map((m, i) => fila(m.k, m.n, m.dias, maxDe(filas, (x) => x.dias), m.dias === null ? "sin datos" : <><b>{d1(m.dias)} d</b> · {m.conDias}</>, colorMes(i), abrirLista("Instalación · " + m.n, delMes(m.k), txtDias)))}
@@ -7734,6 +7777,11 @@ function EstadisticasTarjeta({ clientes, activos, convergencias, metas, onAbrir,
     { t: "🚫 Canceladas y penalizadas", c: <>
       {porMesFuera.map((m, i) => fila(m.k, NOM[parseInt(m.k.slice(5), 10) - 1], m.n, maxDe(porMesFuera, (x) => x.n), <b>{m.n}</b>, "#B45309", abrirLista("Canceladas · " + NOM[parseInt(m.k.slice(5), 10) - 1], fuera.filter((x) => x.mes === m.k).map((x) => x.c), motivo)))}
       {nota(motivos.length ? "Motivos: " + motivos.map((x) => x[0] + " " + x[1]).join(" · ") : "Sin canceladas en estos meses.")}
+    </> },
+    { t: "📲 Mensajes de venta", c: <>
+      {fila("tot", "Números abiertos", msgV.ventas, Math.max(msgV.abiertos, 1), <><b>{msgV.abiertos ? Math.round((msgV.ventas / msgV.abiertos) * 100) : 0}%</b> · {msgV.ventas}/{msgV.abiertos}</>, "#0072CE")}
+      {msgV.porTipo.map((x, i) => fila("t" + i, x.nombre, x.ventas, Math.max(x.enviados, 1), <><b>{Math.round((x.ventas / Math.max(x.enviados, 1)) * 100)}%</b> · {x.ventas}/{x.enviados}</>, colorMes(i)))}
+      {nota(msgV.abiertos ? "Venta = el número abierto aparece después como línea o cliente; se le cuenta al último mensaje antes de la venta. " + (msgV.dias === null ? "" : "Promedio " + d1(msgV.dias) + " días entre el último mensaje y la venta. ") + "Si la línea sale con otro número, no se cuenta." : "Aún no hay mensajes de venta abiertos con fecha.")}
     </> },
     { t: "💵 ARPU", c: <>
       {filas.map((m, i) => fila(m.k, m.n, m.ticket, maxDe(filas, (x) => x.ticket), m.ticket === null ? "sin datos" : <b>${m.ticket.toFixed(2)}</b>, colorMes(i), abrirLista("ARPU · " + m.n, delMes(m.k), (c) => "$" + (Number(c.montoMensual) || 0).toFixed(2))))}
