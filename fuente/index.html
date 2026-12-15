@@ -9695,6 +9695,36 @@ function temporadasVigentes(hoyISO) {
   const md = parseInt(hoyISO.slice(5, 7), 10) * 100 + parseInt(hoyISO.slice(8, 10), 10);
   return TEMPORADAS_CONTACTO.filter((t) => md >= t.ini && md <= t.fin).map((t) => ({ ronda: "xf" + y + "-" + t.tag, tag: t.tag, nombre: t.nombre }));
 }
+// Historial de mensajes de la ficha: instalación y ventas/saludos ya abiertos (más recientes primero).
+function mensajesOtrosDe(c) {
+  const out = [];
+  const tit = c.whatsapp || c.telefono;
+  if (c.instalacionEnviadaEn) out.push({ fecha: c.instalacionEnviadaEn, titulo: "🔧 Info de instalación", tel: tit });
+  if (c.promoEnviadaEn) out.push({ fecha: c.promoEnviadaEn, titulo: "🔍 Verificar instalación", tel: tit });
+  const bl = leerBloqueTigo(c.observaciones);
+  const vm = c.ventaMsg || {};
+  const vistos = new Set();
+  const nums = [[c.telefono, "titular"], [bl.voz1, "contacto 1"], [bl.voz2, "contacto 2"], ...(c.referidos || []).map((r) => [r.tel, "referido"])];
+  nums.forEach(([tel, quien]) => {
+    const k = d8(tel);
+    if (k.length < 7 || vistos.has(k)) return;
+    vistos.add(k);
+    const e = vm[k] || {};
+    const nom = (r) => {
+      if (r === "x3") return "Seguimiento";
+      if (/^xo/.test(r)) return "Oferta suave";
+      if (/^xt/.test(r)) return "Tip";
+      const m = /^xf\d+-(\w+)/.exec(r);
+      if (m) { const t = TEMPORADAS_CONTACTO.find((x) => x.tag === m[1]); return "Saludo · " + (t ? t.nombre : m[1]); }
+      return r;
+    };
+    if (e.abiertoEn) out.push({ fecha: e.abiertoEn, titulo: "📦 " + (quien === "titular" ? "Primer mensaje de venta" : "Primer mensaje"), tel, quien });
+    if (e.m4AbiertoEn) out.push({ fecha: e.m4AbiertoEn, titulo: "📦 Plan de celular (4ª factura)", tel, quien });
+    if (e.refAbiertoEn) out.push({ fecha: e.refAbiertoEn, titulo: "📦 Referidos", tel, quien });
+    Object.keys(e).forEach((x) => { if (/^x.+En$/.test(x) && e[x]) out.push({ fecha: e[x], titulo: "🔔 " + nom(x.slice(0, -2)), tel, quien }); });
+  });
+  return out.filter((x) => x.fecha && !isNaN(new Date(x.fecha).getTime())).sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+}
 // Dado lo anotado de un teléfono extra, dice qué toque toca hoy: { ronda, estado: "pendiente"|"abierto", abiertoEn } o null.
 const TOPE_NUTRICION_DIA = 20; // saludos, tips y ofertas suaves que salen por día como máximo
 // Después del seguimiento de los 3 días: saludos de temporada, y tips u ofertas suaves (una de cada tres) con espacio entre ellos.
@@ -16685,6 +16715,7 @@ function ClienteDetalle({
 }) {
   const { datos: datosBarrios } = useBarrios(ajustesBarrios);
   const [verTodosContactos, setVerTodosContactos] = useState(false);
+  const [verTodosMsgs, setVerTodosMsgs] = useState(false);
   const [deshacerEnvioKey, setDeshacerEnvioKey] = useState(""); // aviso cuyo "deshacer envío" espera confirmación
   const [mostrarPenalizar, setMostrarPenalizar] = useState(false);
   const [motivoPenal, setMotivoPenal] = useState("");
@@ -17128,7 +17159,8 @@ function ClienteDetalle({
         if (cliente.cancelado || cliente.penalizado) return null;
         const ms = [];
         (cliente.facturas || []).filter((f) => f.n <= 3).forEach((f) => (f.milestones || []).forEach((m) => { if (f.n === 1 || m.pendienteHoy || m.enviado) ms.push({ ...m, fn: f.n }); }));
-        if (ms.length === 0) return null;
+        const otros = mensajesOtrosDe(cliente);
+        if (ms.length === 0 && otros.length === 0) return null;
         const ordT = (t) => { const k = ["d1", "d3", "t15", "t3"].indexOf(t); return k < 0 ? 9 : k; };
         ms.sort((a, b) => (a.fn - b.fn) || (ordT(a.type) - ordT(b.type)) || String(a.triggerDate).localeCompare(String(b.triggerDate)));
         const espera = cicloHogarEspera(cliente);
@@ -17153,7 +17185,9 @@ function ClienteDetalle({
                   </div>
                   {m.enviado && (
                     <div className="flex items-center justify-between gap-2 mt-0.5">
-                      <span className="text-xs" style={ { color: "#5A6680" } }>{evEnv ? "enviado " + fmtFechaHora(evEnv) : ""}</span>
+                      <span className="text-xs flex items-center gap-2 flex-wrap" style={ { color: "#5A6680" } }>{evEnv ? "enviado " + fmtFechaHora(evEnv) : ""}
+                        <a href={"https://wa.me/" + telefonoWhatsapp(cliente.whatsapp || cliente.telefono)} className="font-bold underline" style={ { color: "#0B4A99" } }>👁 Ver chat</a>
+                      </span>
                       {deshacerEnvioKey === m.key ? (
                         <span className="flex items-center gap-2 text-xs font-bold">
                           <span style={ { color: "#001E62" } }>¿Deshacer el envío?</span>
@@ -17178,6 +17212,24 @@ function ClienteDetalle({
                 </div>
               );
             })}
+            {otros.length > 0 && (
+              <div className="pt-2" style={ { borderTop: ms.length ? "1px solid #EEF2F9" : "none" } }>
+                <div className="text-xs font-extrabold mb-1" style={ { color: "#5A6680" } }>Otros mensajes enviados</div>
+                {(verTodosMsgs ? otros : otros.slice(0, 5)).map((o, i) => (
+                  <div key={i} className="py-1.5" style={ { borderTop: i ? "1px solid #EEF2F9" : "none" } }>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold" style={ { color: "#001E62" } }>{o.titulo}</span>
+                      {chipM("✓ Abierto", "#E3EDFA", "#001E62")}
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs" style={ { color: "#5A6680" } }>{fmtFechaHora(o.fecha)}{o.quien && o.quien !== "titular" ? " · " + o.quien : ""}</span>
+                      {o.tel && <a href={"https://wa.me/" + telefonoWhatsapp(o.tel)} className="text-xs font-bold underline" style={ { color: "#0B4A99", minHeight: 32, lineHeight: "32px" } }>👁 Ver chat</a>}
+                    </div>
+                  </div>
+                ))}
+                {otros.length > 5 && <button type="button" onClick={() => setVerTodosMsgs(!verTodosMsgs)} className="w-full text-xs font-bold py-2" style={ { color: "#0072CE" } }>{verTodosMsgs ? "Ver menos" : "Ver todos (" + otros.length + ")"}</button>}
+              </div>
+            )}
           </TarjetaA>
           </React.Fragment>
         );
