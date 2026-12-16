@@ -1881,7 +1881,7 @@ const APERTURAS_KEY = "mf_aperturas";
 function textoDeLink(link) {
   try { return decodeURIComponent((String(link || "").split("text=")[1] || "").replace(/\+/g, " ")); } catch (e) { return ""; }
 }
-const PRIO_GRUPO = { f1: 0, cobro: 1, inst: 2, ventas: 3 };
+const PRIO_GRUPO = { f1: 0, cobro: 1, inst: 2, ventas: 3, saludos: 4 };
 function claveEnvio(it) { return [it.t, it.id, it.key || it.k || "", it.ronda || ""].join("|"); }
 function leerAperturas() {
   try {
@@ -3280,7 +3280,7 @@ function App() {
   };
   const periodoActualApp = periodoComision(fechaLocalISO(new Date()));
   const [seccionMensajes, setSeccionMensajes] = useState(() => {
-    try { const v = localStorage.getItem("antichurn_seccion_mensajes"); return ["todos", "cobros", "ventas", "instalacion"].includes(v) ? v : "todos"; } catch (e) { return "todos"; }
+    try { const v = localStorage.getItem("antichurn_seccion_mensajes"); return ["todos", "cobros", "ventas", "saludos", "instalacion"].includes(v) ? v : "todos"; } catch (e) { return "todos"; }
   });
   // Mensajes pospuestos: { clave: { hasta: "AAAA-MM-DD", nombre } }. Reaparecen solos al llegar la fecha.
   const [pospuestos, setPospuestos] = useState(() => {
@@ -4732,12 +4732,13 @@ function App() {
     const dv = calcularVentasHoy(clientesActivos, convergencias, Date.now());
     const itemsV = [];
     dv.filas.forEach((f) => f.numeros.forEach((n) => itemsV.push(n)));
-    const nVentas = itemsV.filter((n) => n.estado === "pendiente").length;
+    const nVentas = itemsV.filter((n) => n.estado === "pendiente" && !esSaludoVenta(n)).length;
+    const nSaludos = itemsV.filter((n) => n.estado === "pendiente" && esSaludoVenta(n)).length;
     const nInstal = instalacionesVis.length;
     const hoyD = new Date(); hoyD.setHours(0, 0, 0, 0);
     const perCom = [-1, -2].map((d) => sumarMesClave(periodoActualApp, d)).map((pp) => ({ pp, limite: fechaLimitePrimeraFactura(pp) })).filter((x) => x.limite && x.limite >= hoyD).sort((a, b) => a.limite - b.limite)[0];
     const hayComision = !!perCom && (clientesActivos.some((c) => c.f1_estado !== "pagada" && c.fechaInstalacion && periodoDelCliente(c) === perCom.pp) || (esquemaNuevo(perCom.pp) && convergencias.some((c) => c.f1_estado !== "pagada" && periodoDelMovil(c) === perCom.pp && movilCuentaParaComision(c))));
-    return { nCobros, nVentas, nInstal, hayComision, total: nCobros + nVentas + nInstal };
+    return { nCobros, nVentas, nSaludos, nInstal, hayComision, total: nCobros + nVentas + nSaludos + nInstal };
   })();
   const navItems = [
     { key: "dashboard", label: "Dashboard", icon: "chart" },
@@ -4760,9 +4761,40 @@ function App() {
   // Si estás en un filtro que se quedó sin nada, vuelve solo a "Todos".
   useEffect(() => {
     if (!conteoMsj) return;
-    const vacio = { cobros: conteoMsj.nCobros === 0, ventas: conteoMsj.nVentas === 0, instalacion: conteoMsj.nInstal === 0 };
+    const vacio = { cobros: conteoMsj.nCobros === 0, ventas: conteoMsj.nVentas === 0, saludos: conteoMsj.nSaludos === 0, instalacion: conteoMsj.nInstal === 0 };
     if (vacio[seccionMensajes]) setSeccionMensajes("todos");
-  }, [conteoMsj && conteoMsj.nCobros, conteoMsj && conteoMsj.nVentas, conteoMsj && conteoMsj.nInstal, conteoMsj && conteoMsj.hayComision, seccionMensajes]);
+  }, [conteoMsj && conteoMsj.nCobros, conteoMsj && conteoMsj.nVentas, conteoMsj && conteoMsj.nInstal, conteoMsj && conteoMsj.nSaludos, conteoMsj && conteoMsj.hayComision, seccionMensajes]);
+  const panelVentasMsj = (modo, orden) => (
+            <div style={ { order: orden } }>
+            <PanelVentasHoy
+              resumen={seccionMensajes === "todos" && !searchAlertas.trim()}
+              busqueda={searchAlertas}
+              onVerTodos={() => { setSeccionMensajes(modo); window.scrollTo({ top: 0 }); } }
+              modo={modo}
+              onEnviarUno={enviarUno}
+              clientes={clientesActivos}
+              convergencias={convergencias}
+              onAbrir={(id, k, ronda) => cambiarVentaMsg(id, k, String(ronda || "")[0] === "x" ? { [ronda + "En"]: new Date().toISOString() } : ronda === "referido" ? { refAbiertoEn: new Date().toISOString() } : ronda === "movil4" ? { m4AbiertoEn: new Date().toISOString() } : { abiertoEn: new Date().toISOString() })}
+              onDeshacer={(id, k, ronda) => cambiarVentaMsg(id, k, String(ronda || "")[0] === "x" ? { [ronda + "En"]: undefined } : ronda === "referido" ? { refAbiertoEn: undefined } : ronda === "movil4" ? { m4AbiertoEn: undefined } : null)}
+              onAgregarReferido={(id, lista) => {
+                const ahoraISO = new Date().toISOString();
+                const nuevos = lista.map((x) => ({ id: uid(), tel: x.tel, nombre: x.nombre || "", creadoEn: ahoraISO }));
+                const mov = convergencias.find((m) => m.id === id);
+                if (mov) editarConvergencia(id, { referidos: [...(mov.referidos || []), ...nuevos] });
+                else actualizarClientes((prev) => prev.map((c) => (c.id === id ? { ...c, referidos: [...(c.referidos || []), ...nuevos] } : c)));
+              } }
+              onSaltar={(id, k, saltos, ronda) => cambiarVentaMsg(id, k, String(ronda || "")[0] === "x" ? { [ronda + "SaltoDia"]: fechaLocalISO(new Date()) } : ronda === "movil4" ? { m4SaltoDia: fechaLocalISO(new Date()), m4Saltos: saltos + 1, m4Descartado: saltos + 1 >= SALTOS_PARA_DESCARTAR } : ronda === "movil" ? { intSaltoDia: fechaLocalISO(new Date()), intSaltos: saltos + 1, intDescartado: saltos + 1 >= SALTOS_PARA_DESCARTAR } : { refSaltoDia: fechaLocalISO(new Date()), refSaltos: saltos + 1, refDescartado: saltos + 1 >= SALTOS_PARA_DESCARTAR })}
+              onNoEscribir={(id, k) => cambiarVentaMsg(id, k, { noEscribir: true })}
+              onRespondio={(id, k) => cambiarVentaMsg(id, k, { respondio: true, respondioEn: new Date().toISOString(), cerrado: false })}
+              onCerrar={(id, k) => cambiarVentaMsg(id, k, { cerrado: true })}
+              onVerCliente={(c) => { setOrigenDetalle("alertas"); setClienteDetalleId(c.id); navegarA("detalle"); } }
+              onVerMovil={(c) => {
+                setSaltarAMes({ periodo: periodoComision(fechaActivacionMovil(c) || fechaLocalISO(new Date())), subVista: "movil", abrirForm: true, prefill: { editarId: c.id, volverA: "alertas", ficha: true }, token: Date.now() });
+                navegarA("clientes");
+              } }
+            />
+            </div>
+  );
   const pospuestosActivos = Object.keys(pospuestos).filter((k) => estaPospuesto(k));
   // ---- Envío en cadena unificado (Cobros + Instalación + Ventas) ----
   // La cola se guarda en esta pestaña del navegador: si al volver de WhatsApp la app se recarga, sigue donde iba.
@@ -4932,11 +4964,11 @@ function App() {
     if (!items.length) return;
     setResumenCadena(null);
     // Grupos para poder elegir en cualquier momento qué tipo enviar; la 1ra factura va primero.
-    items.forEach((it, k) => { it.o = k; if (!it.grupo) it.grupo = it.t === "v" ? "ventas" : it.t === "in" ? "inst" : "cobro"; });
+    items.forEach((it, k) => { it.o = k; if (!it.grupo) it.grupo = it.t === "v" ? (/^x(t|f)/.test(String(it.ronda || "")) ? "saludos" : "ventas") : it.t === "in" ? "inst" : "cobro"; });
     items.sort((a, b) => (PRIO_GRUPO[a.grupo] - PRIO_GRUPO[b.grupo]) || (a.o - b.o));
     // Si hay un tipo seleccionado (Cobros, Ventas o Instalación) se envía solo ese; sin selección, todos.
     // Cobros incluye la 1ra factura (grupo "f1") y el resto de cobros (grupo "cobro").
-    const gruposSel = { cobros: ["f1", "cobro"], ventas: ["ventas"], instalacion: ["inst"] }[seccionMensajes];
+    const gruposSel = { cobros: ["f1", "cobro"], ventas: ["ventas"], saludos: ["saludos"], instalacion: ["inst"] }[seccionMensajes];
     const lista = gruposSel ? items.filter((it) => gruposSel.includes(it.grupo)) : items;
     // Los que ya se abrieron antes no entran a la cadena: se revisan al final.
     const nuevos = lista.filter((it) => !aperturaDe(it));
@@ -5615,7 +5647,7 @@ function App() {
         </div>
       )}
 
-      {tab !== "nuevo" && !(tab === "alertas" && (seccionMensajes === "ventas" || seccionMensajes === "todos")) && (
+      {tab !== "nuevo" && !(tab === "alertas" && (seccionMensajes === "ventas" || seccionMensajes === "saludos" || seccionMensajes === "todos")) && (
         <button
           onClick={() => setMostrarSelectorNuevo(true)}
           className="md:hidden fixed z-40 flex items-center justify-center text-white mf-fab"
@@ -5895,10 +5927,11 @@ function App() {
             );
           })()}
           {(() => {
-            const { nCobros, nVentas, nInstal, total } = conteoMsj || { nCobros: 0, nVentas: 0, nInstal: 0, total: 0 };
+            const { nCobros, nVentas, nSaludos, nInstal, total } = conteoMsj || { nCobros: 0, nVentas: 0, nSaludos: 0, nInstal: 0, total: 0 };
             const filas = [
               { ico: "💵", t: "Cobros", n: nCobros, sub: "recordatorios de pago", k: "cobros" },
               { ico: "💬", t: "Ventas", n: nVentas, sub: "mensajes para vender", k: "ventas" },
+              { ico: "🔔", t: "Saludos", n: nSaludos, sub: "saludos y tips", k: "saludos" },
               { ico: "🔧", t: "Instalación", n: nInstal, sub: "mensajes de instalación por enviar", k: "instalacion" },
             ];
             return (
@@ -5918,7 +5951,7 @@ function App() {
                       style={ { background: "#001E62", minHeight: 52, fontSize: 16 } }
                     >
                       {(() => {
-                        const sel = { cobros: ["Cobros", nCobros], ventas: ["Ventas", nVentas], instalacion: ["Instalación", nInstal] }[seccionMensajes];
+                        const sel = { cobros: ["Cobros", nCobros], ventas: ["Ventas", nVentas], saludos: ["Saludos", nSaludos], instalacion: ["Instalación", nInstal] }[seccionMensajes];
                         return sel && sel[1] > 0 ? "▶ Empezar a enviar " + sel[0] + " (" + sel[1] + ")" : "▶ Empezar a enviar (" + total + ")";
                       })()}
                     </button>
@@ -5927,9 +5960,9 @@ function App() {
               </TarjetaA>
             );
           })()}
-          {conteoMsj && conteoMsj.total > 0 && [conteoMsj.nCobros, conteoMsj.nVentas, conteoMsj.nInstal].filter((n) => n > 0).length > 1 && (
+          {conteoMsj && conteoMsj.total > 0 && [conteoMsj.nCobros, conteoMsj.nVentas, conteoMsj.nSaludos, conteoMsj.nInstal].filter((n) => n > 0).length > 1 && (
           <div className="flex gap-2 mb-4 overflow-x-auto" role="tablist" data-no-swipe="" style={ { WebkitOverflowScrolling: "touch" } }>
-            {[["cobros", "💵 Cobros", conteoMsj.nCobros], ["ventas", "💬 Ventas", conteoMsj.nVentas], ["instalacion", "🔧 Instalación", conteoMsj.nInstal]].filter(([, , n]) => n > 0).map(([k, t, n]) => (
+            {[["cobros", "💵 Cobros", conteoMsj.nCobros], ["ventas", "💬 Ventas", conteoMsj.nVentas], ["saludos", "🔔 Saludos", conteoMsj.nSaludos], ["instalacion", "🔧 Instalación", conteoMsj.nInstal]].filter(([, , n]) => n > 0).map(([k, t, n]) => (
               <button
                 key={k}
                 type="button"
@@ -5969,36 +6002,8 @@ function App() {
             </details>
           )}
           <div style={ { display: "flex", flexDirection: "column" } }>
-          {(seccionMensajes === "ventas" || seccionMensajes === "todos") && (
-            <div style={ { order: 2 } }>
-            <PanelVentasHoy
-              resumen={seccionMensajes === "todos" && !searchAlertas.trim()}
-              busqueda={searchAlertas}
-              onVerTodos={() => { setSeccionMensajes("ventas"); window.scrollTo({ top: 0 }); } }
-              onEnviarUno={enviarUno}
-              clientes={clientesActivos}
-              convergencias={convergencias}
-              onAbrir={(id, k, ronda) => cambiarVentaMsg(id, k, String(ronda || "")[0] === "x" ? { [ronda + "En"]: new Date().toISOString() } : ronda === "referido" ? { refAbiertoEn: new Date().toISOString() } : ronda === "movil4" ? { m4AbiertoEn: new Date().toISOString() } : { abiertoEn: new Date().toISOString() })}
-              onDeshacer={(id, k, ronda) => cambiarVentaMsg(id, k, String(ronda || "")[0] === "x" ? { [ronda + "En"]: undefined } : ronda === "referido" ? { refAbiertoEn: undefined } : ronda === "movil4" ? { m4AbiertoEn: undefined } : null)}
-              onAgregarReferido={(id, lista) => {
-                const ahoraISO = new Date().toISOString();
-                const nuevos = lista.map((x) => ({ id: uid(), tel: x.tel, nombre: x.nombre || "", creadoEn: ahoraISO }));
-                const mov = convergencias.find((m) => m.id === id);
-                if (mov) editarConvergencia(id, { referidos: [...(mov.referidos || []), ...nuevos] });
-                else actualizarClientes((prev) => prev.map((c) => (c.id === id ? { ...c, referidos: [...(c.referidos || []), ...nuevos] } : c)));
-              } }
-              onSaltar={(id, k, saltos, ronda) => cambiarVentaMsg(id, k, String(ronda || "")[0] === "x" ? { [ronda + "SaltoDia"]: fechaLocalISO(new Date()) } : ronda === "movil4" ? { m4SaltoDia: fechaLocalISO(new Date()), m4Saltos: saltos + 1, m4Descartado: saltos + 1 >= SALTOS_PARA_DESCARTAR } : ronda === "movil" ? { intSaltoDia: fechaLocalISO(new Date()), intSaltos: saltos + 1, intDescartado: saltos + 1 >= SALTOS_PARA_DESCARTAR } : { refSaltoDia: fechaLocalISO(new Date()), refSaltos: saltos + 1, refDescartado: saltos + 1 >= SALTOS_PARA_DESCARTAR })}
-              onNoEscribir={(id, k) => cambiarVentaMsg(id, k, { noEscribir: true })}
-              onRespondio={(id, k) => cambiarVentaMsg(id, k, { respondio: true, respondioEn: new Date().toISOString(), cerrado: false })}
-              onCerrar={(id, k) => cambiarVentaMsg(id, k, { cerrado: true })}
-              onVerCliente={(c) => { setOrigenDetalle("alertas"); setClienteDetalleId(c.id); navegarA("detalle"); } }
-              onVerMovil={(c) => {
-                setSaltarAMes({ periodo: periodoComision(fechaActivacionMovil(c) || fechaLocalISO(new Date())), subVista: "movil", abrirForm: true, prefill: { editarId: c.id, volverA: "alertas", ficha: true }, token: Date.now() });
-                navegarA("clientes");
-              } }
-            />
-            </div>
-          )}
+          {(seccionMensajes === "ventas" || seccionMensajes === "todos") && panelVentasMsj("ventas", 2)}
+          {(seccionMensajes === "saludos" || seccionMensajes === "todos") && panelVentasMsj("saludos", 3)}
           {seccionMensajes === "instalacion" && (
             <BloqueInstalacionHoy lista={instalacionesBus} onEnviarUno={enviarUno} onMarcar={(id) => { const cl = clientes.find((x) => x.id === id); if (cl && !instalacionPorAvisar(cl)) marcarPromoEnviada(id); else marcarInstalacionEnviada(id, true); }} onPosponer={posponerMensaje} modoResumen={seccionMensajes === "todos" && !searchAlertas.trim()} limite={seccionMensajes === "todos" && !searchAlertas.trim() ? 3 : lotesMsj.instalacion} onVerTodos={() => { setSeccionMensajes("instalacion"); window.scrollTo({ top: 0 }); } } onVerMas={() => setLotesMsj((p) => ({ ...p, instalacion: p.instalacion + 10 }))} />
           )}
@@ -10310,8 +10315,10 @@ function FormReferido({ existe, onGuardar, onGuardarVarios, onCancelar }) {
 }
 
 // Tipo de mensaje de una fila (para los filtros del panel)
+function esSaludoVenta(n) { return /^x(t|f)/.test(String((n && n.ronda) || "")); } // tips y saludos de fechas: tipo aparte de Ventas
 function tipoMensajeVenta(n) {
-  if (/^x(t|o|f)/.test(String(n.ronda || ""))) return "nutrir";
+  if (/^x(t|f)/.test(String(n.ronda || ""))) return "nutrir";
+  if (/^xo/.test(String(n.ronda || ""))) return "plan";
   if (n.deMovil) return "contactos";
   if (n.tipo === "referido") return "nuevos";
   if (n.ronda === "referido") return "pedir";
@@ -10347,7 +10354,6 @@ const FILTROS_VENTAS = [
   { k: "plan", icono: "📱", txt: "Plan móvil" },
   { k: "contactos", icono: "👥", txt: "Contactos" },
   { k: "internet", icono: "🏠", txt: "Internet" },
-  { k: "nutrir", icono: "🔔", txt: "Saludos y tips" },
   { k: "pedir", icono: "🤝", txt: "Pedir referidos" },
   { k: "respondieron", icono: "🔥", txt: "Respondieron" },
 ];
@@ -10450,7 +10456,7 @@ function SilenciarMensajes({ c, conInstalacion, onCambiar }) {
 // Texto del mensaje de venta de un número (lo usan el panel de Ventas y el envío en cadena de Mensajes).
 const mensajeVentaDe = (n, c, f) => (String(n.ronda || "")[0] === "x" ? mensajeVentaToqueContacto(n.ronda) : n.deMovil ? (n.ronda ? mensajeVentaToqueContacto(n.ronda) : mensajeVentaPresentacionMovil(c, n.deHogar)) : n.tipo === "movil" ? (n.ronda === "referido" ? mensajeVentaReferidosMovil(c) : mensajeVentaInternetMovil(c)) : n.tipo === "ficha" ? (n.ronda === "referido" ? (f.tieneMovil ? mensajeVentaReferidosMovil(c) : mensajeVentaReferidosCliente(c)) : n.ronda === "movil4" ? mensajeVentaMovil4(c) : mensajeVentaFicha(c)) : n.tipo === "referido" ? mensajeVentaReferido(n.nombreRef) : n.ronda === "referido" ? mensajeVentaReferidos(c) : mensajeVentaContacto(c));
 
-function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, convergencias, onAbrir, onDeshacer, onNoEscribir, onRespondio, onCerrar, onSaltar, onAgregarReferido, onVerCliente, onVerMovil }) {
+function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, convergencias, onAbrir, onDeshacer, onNoEscribir, onRespondio, onCerrar, onSaltar, onAgregarReferido, onVerCliente, onVerMovil, modo }) {
   const [ahora, setAhora] = useState(Date.now());
   const [formKey, setFormKey] = useState(null);
   const [msgKey, setMsgKey] = useState(null);
@@ -10483,7 +10489,7 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
   // Aplanamos a una lista de números y los intercalamos: mientras corre la espera de un número nuevo, mandas los conocidos.
   const cupo = Math.max(0, TOPE_DIARIO_VENTAS - datos.hechosHoy);
   const items = [];
-  datos.filas.forEach((f) => f.numeros.forEach((n) => items.push({ f, n })));
+  datos.filas.forEach((f) => f.numeros.forEach((n) => { if (modo === "saludos" ? esSaludoVenta(n) : !esSaludoVenta(n)) items.push({ f, n }); }));
   const abiertos = items.filter((x) => x.n.estado === "abierto");
   const pendC = items.filter((x) => x.n.estado === "pendiente" && !x.n.frio);
   const pendF = items.filter((x) => x.n.estado === "pendiente" && x.n.frio);
@@ -10580,12 +10586,12 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
       {sinCabecera && pendF2.length + abiertosF.length > 0 && (
         <div className="flex items-center gap-2.5" style={ { background: "#E3EDFA", borderBottom: "1px solid #C9DAF2", padding: "10px 14px", minHeight: 52 } }>
           <span className="flex items-center justify-center shrink-0" style={ { width: 32, height: 32, borderRadius: 10, background: "#fff", fontSize: 17 } } aria-hidden="true">💬</span>
-          <span className="min-w-0 flex-1"><span className="block font-extrabold" style={ { color: "#001E62", fontSize: 15, lineHeight: 1.2 } }>Ventas</span><span className="block text-xs" style={ { color: "#5A6680" } }>{pendF2.length} por enviar</span></span>
+          <span className="min-w-0 flex-1"><span className="block font-extrabold" style={ { color: "#001E62", fontSize: 15, lineHeight: 1.2 } }>{modo === "saludos" ? "Saludos y tips" : "Ventas"}</span><span className="block text-xs" style={ { color: "#5A6680" } }>{pendF2.length} por enviar</span></span>
         </div>
       )}
       {!sinCabecera && (
       <div className="px-4 py-3 border-b" style={ { borderColor: "#EEF1F6" } }>
-        <div className="text-base font-extrabold" style={ { color: "#001E62" } }>💬 Para escribir hoy · quedan {pendientes.length}</div>
+        <div className="text-base font-extrabold" style={ { color: "#001E62" } }>{modo === "saludos" ? "🔔 Saludos y tips para hoy" : "💬 Para escribir hoy"} · quedan {pendientes.length}</div>
         {(cuenta.todos >= 6 || cuenta.respondieron > 0) && <div className="flex flex-wrap gap-2 mt-3">
           {FILTROS_VENTAS.filter((f) => f.k === "todos" || cuenta[f.k] > 0).map((f) => {
             const sel = filtroEf === f.k;
