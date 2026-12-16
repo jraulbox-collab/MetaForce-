@@ -4257,6 +4257,11 @@ function App() {
       const antes = clientes.find((c) => c.id === editingId);
       const camposForm = camposEstadoCliente({ ...formSinIngreso, numeroSuscriptor: (form.numeroSuscriptor || "").trim() }, antes);
       if (fechaIngresoForm && (!antes || !antes.creadoEn || fechaLocalISO(antes.creadoEn) !== fechaIngresoForm)) camposForm.creadoEn = creadoEnDeFecha(fechaIngresoForm);
+      // Si cambias a mano el ciclo de un cliente con ciclo automático, queda anotado como corrección.
+      if (antes && antes.cicloAuto && camposForm.cicloFacturacion != null && parseInt(camposForm.cicloFacturacion, 10) !== parseInt(antes.cicloFacturacion, 10)) {
+        camposForm.cicloAuto = false;
+        camposForm.cicloAutoCorregido = true;
+      }
       const despues = antes ? { ...antes, ...camposForm } : null;
       actualizarClientes((prev) => prev.map((c) => (c.id === editingId ? { ...c, ...camposForm } : c)));
       if (antes && despues) {
