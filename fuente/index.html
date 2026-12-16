@@ -4951,7 +4951,9 @@ function App() {
   };
   function iniciarCadena() {
     if (seccionMensajes === "difundir") {
-      const its = difusion.map((d) => ({ t: "d", id: d.id, k: d.k, ver: d.ver, grupo: "difundir", nombre: d.nombre, et: "📣 Difundir · pedir que compartan la promo", link: `https://wa.me/${telefonoWhatsapp(d.tel)}?text=${encodeURIComponent(MENSAJES_DIFUNDIR[d.ver](saludoSegunHora()))}` }));
+      // Al empezar se vuelve a sortear: dentro de cada grupo (nunca recibieron / misma fecha del último envío) el orden cambia cada vez.
+      const orden = difusion.map((d) => ({ d, r: Math.random() })).sort((a, b) => (a.d.ultima ? 1 : 0) - (b.d.ultima ? 1 : 0) || String(a.d.ultima).slice(0, 10).localeCompare(String(b.d.ultima).slice(0, 10)) || a.r - b.r).map((x) => x.d);
+      const its = orden.map((d) => ({ t: "d", id: d.id, k: d.k, ver: d.ver, grupo: "difundir", nombre: d.nombre, et: "📣 Difundir · pedir que compartan la promo", link: `https://wa.me/${telefonoWhatsapp(d.tel)}?text=${encodeURIComponent(MENSAJES_DIFUNDIR[d.ver](saludoSegunHora()))}` }));
       if (!its.length) return;
       setResumenCadena(null);
       guardarRevisar([]);
