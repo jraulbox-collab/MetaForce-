@@ -6021,6 +6021,7 @@ function App() {
                   <div className="px-4 pt-3 pb-4">
                     <div className="font-extrabold" style={ { color: "#001E62", fontSize: 26, lineHeight: 1.15 } }>{difusion.length} <span style={ { fontSize: 14 } }>{difusion.length === 1 ? "número disponible" : "números disponibles"}</span></div>
                     <div className="text-sm mt-2" style={ { color: "#5A6680" } }>Un mensaje por número cada 2 meses. Los que nunca lo han recibido van primero. La imagen de la promo la adjuntas tú en el chat.</div>
+                    <div className="text-sm mt-2" style={ { color: "#5A6680" } }>💡 Suele funcionar mejor al mediodía (12 a 2 pm) o en la noche (6 a 9 pm), cuando la gente está en el teléfono.</div>
                     <button type="button" onClick={iniciarCadena} disabled={!!cadena} className="w-full mt-3 rounded-xl text-white font-extrabold disabled:opacity-50" style={ { background: "#001E62", minHeight: 52, fontSize: 16 } }>▶ Empezar a enviar Difundir ({difusion.length})</button>
                   </div>
                 </TarjetaA>
