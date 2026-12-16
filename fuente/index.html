@@ -5990,23 +5990,28 @@ function App() {
               </TarjetaA>
             );
           })()}
-          {seccionMensajes !== "difundir" && conteoMsj && conteoMsj.total > 0 && [conteoMsj.nCobros, conteoMsj.nVentas, conteoMsj.nSaludos, conteoMsj.nInstal].filter((n) => n > 0).length > 1 && (
-          <div className="flex gap-2 mb-4 overflow-x-auto" role="tablist" data-no-swipe="" style={ { WebkitOverflowScrolling: "touch" } }>
-            {[["cobros", "💵 Cobros", conteoMsj.nCobros], ["ventas", "💬 Ventas", conteoMsj.nVentas], ["saludos", "🔔 Saludos", conteoMsj.nSaludos], ["instalacion", "🔧 Instalación", conteoMsj.nInstal]].filter(([, , n]) => n > 0).map(([k, t, n]) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={seccionMensajes === k}
-                onClick={() => setSeccionMensajes(seccionMensajes === k ? "todos" : k)}
-                className="shrink-0 text-sm font-extrabold rounded-full px-3.5"
-                style={ { minHeight: 40, whiteSpace: "nowrap", ...(seccionMensajes === k ? { background: "#001E62", color: "#fff", border: "1.5px solid #001E62" } : { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" }) } }
-              >
-                {t}{n !== null && n > 0 ? ` ${n}` : ""}
-              </button>
-            ))}
-          </div>
-          )}
+          {(() => {
+            const cm = conteoMsj || { nCobros: 0, nVentas: 0, nSaludos: 0, nInstal: 0 };
+            const chips = [["cobros", "💵 Cobros", cm.nCobros], ["ventas", "💬 Ventas", cm.nVentas], ["saludos", "🔔 Saludos", cm.nSaludos], ["instalacion", "🔧 Instalación", cm.nInstal], ["difundir", "📣 Difundir", difusion.length]].filter(([, , n]) => n > 0);
+            if (chips.length < 2 && !(chips.length === 1 && chips[0][0] === "difundir")) return null;
+            return (
+              <div className="flex flex-wrap gap-2 mb-4" role="tablist" data-no-swipe="">
+                {chips.map(([k, t, n]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={seccionMensajes === k}
+                    onClick={() => setSeccionMensajes(seccionMensajes === k ? "todos" : k)}
+                    className="text-sm font-extrabold rounded-full px-3.5"
+                    style={ { minHeight: 40, whiteSpace: "nowrap", ...(seccionMensajes === k ? { background: "#001E62", color: "#fff", border: "1.5px solid #001E62" } : { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" }) } }
+                  >
+                    {t} {n}
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
           {conteoMsj && conteoMsj.total > 0 && (
             <CampoBuscar
               value={searchAlertas}
@@ -6033,7 +6038,6 @@ function App() {
           )}
           {difusion.length > 0 && (
             <div className="mb-4">
-              <button type="button" aria-pressed={seccionMensajes === "difundir"} onClick={() => setSeccionMensajes(seccionMensajes === "difundir" ? "todos" : "difundir")} className="rounded-full font-bold px-4" style={ { minHeight: 40, whiteSpace: "nowrap", ...(seccionMensajes === "difundir" ? { background: "#001E62", color: "#fff", border: "1.5px solid #001E62" } : { background: "#fff", color: "#001E62", border: "1.5px solid #001E62" }) } }>📣 Difundir · {difusion.length}</button>
               {seccionMensajes === "difundir" && (
                 <TarjetaA icono="📣" titulo="Difundir" sub="Pedir que compartan tu promo en su historia" sinRelleno>
                   <div className="px-4 pt-3 pb-4">
