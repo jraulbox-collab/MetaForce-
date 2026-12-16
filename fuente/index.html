@@ -44,6 +44,9 @@
 <style>
   body { margin: 0; }
   .mf-coincide { outline: 3px solid #FFD100; outline-offset: 3px; background: #FFF7CC !important; border-radius: 8px; box-shadow: 0 0 0 7px rgba(255, 209, 0, 0.28); scroll-margin-top: 110px; }
+  @keyframes mfPulso { 0%, 100% { box-shadow: 0 0 0 7px rgba(255, 209, 0, 0.28); } 50% { box-shadow: 0 0 0 15px rgba(255, 209, 0, 0.6); } }
+  .mf-coincide { animation: mfPulso 0.8s ease-in-out 2; }
+  @media (prefers-reduced-motion: reduce) { .mf-coincide { animation: none; } }
   .mf-coincide::after { content: "🔎 Coincide con tu búsqueda"; display: block; font-size: 11px; font-weight: 800; color: #001E62; margin-top: 2px; }
   .mf-wa-chat:active { color: #128C4A !important; border-color: #128C4A !important; }
   body, button, input, select, textarea, .font-sans { font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -3401,8 +3404,17 @@ function App() {
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
   const [searchAlertas, setSearchAlertas] = useState("");
-  useEffect(() => { window.__mfBusq = { ...(window.__mfBusq || {}), c: search, ult: "c" }; }, [search]);
-  useEffect(() => { window.__mfBusq = { ...(window.__mfBusq || {}), m: searchAlertas, ult: "m" }; }, [searchAlertas]);
+  // Al tocar cualquier cosa mientras hay una búsqueda escrita, se recuerda el texto unos segundos: si lo tocado abre una ficha, ella resalta lo que coincide.
+  useEffect(() => {
+    const alTocar = () => {
+      try {
+        const campo = [...document.querySelectorAll("input")].find((i) => /buscar/i.test(i.placeholder || "") && i.value.trim() && i.offsetParent !== null);
+        window.__mfToque = campo ? { q: campo.value.trim(), t: Date.now() } : null;
+      } catch (e) {}
+    };
+    document.addEventListener("click", alTocar, true);
+    return () => document.removeEventListener("click", alTocar, true);
+  }, []);
   const [lotesMsj, setLotesMsj] = useState({ cobros: 10, instalacion: 10 });
   const [filtroTipoAlertas, setFiltroTipoAlertas] = useState("");
   const [copiedKey, setCopiedKey] = useState(null);
@@ -16940,7 +16952,7 @@ function ClienteDetalle({
 
   return (
     <div className="max-w-2xl xl:max-w-none">
-      <ResaltarBusqueda />
+      <ResaltarBusqueda razonDe={(q) => razonBusquedaHogar(cliente, q)} />
       <button onClick={onVolver} className="text-xs font-medium mb-4" style={ { color: "#0072CE" } }>
         {volverLabel || "← Volver a Clientes"}
       </button>
@@ -17491,12 +17503,12 @@ function ClienteDetalle({
 const normBusq = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // Coincide si el texto buscado está en alguno de los textos (sin acentos ni mayúsculas) o, si trae 3+ dígitos,
 // en alguno de los números (sin guiones ni espacios).
-// Búsqueda activa (la última que escribiste en Clientes o en Mensajes); las fichas la leen para llevarte al dato que coincide.
-function busquedaActivaGlobal() {
-  const b = window.__mfBusq || {};
-  const orden = b.ult === "m" ? [b.m, b.c] : [b.c, b.m];
-  return String(orden.find((x) => x && String(x).trim()) || "").trim();
+// Búsqueda con la que se tocó un resultado (vale unos segundos). Solo así una ficha resalta algo.
+function busquedaDelToque() {
+  const t = window.__mfToque;
+  return t && Date.now() - t.t < 4000 ? t.q : "";
 }
+const MOVIMIENTO_REDUCIDO = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 // Dentro de una ficha: busca en lo que se ve el texto o número buscado, abre lo que esté plegado, baja hasta ahí y lo resalta.
 function resaltarBusquedaEn(raiz, q) {
   raiz.querySelectorAll(".mf-coincide").forEach((x) => x.classList.remove("mf-coincide"));
@@ -17524,20 +17536,28 @@ function resaltarBusquedaEn(raiz, q) {
     let d = el.parentElement;
     while (d && d !== raiz) { if (d.tagName === "DETAILS") d.open = true; d = d.parentElement; }
   });
-  if (hallados[0]) { try { hallados[0].scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }
+  if (hallados[0]) { try { hallados[0].scrollIntoView({ block: "center", behavior: MOVIMIENTO_REDUCIDO() ? "auto" : "smooth" }); } catch (e) {} }
   return hallados.length;
 }
-function ResaltarBusqueda() {
+// razonDe(q): texto "Barrio · La Arena" para cuando lo que coincidió no se muestra en la ficha.
+function ResaltarBusqueda({ razonDe }) {
   const ref = useRef(null);
+  const [franja, setFranja] = useState("");
   useEffect(() => {
     const raiz = ref.current && ref.current.parentElement;
-    const q = busquedaActivaGlobal();
+    const q = busquedaDelToque();
     if (!raiz || !q) return;
     let t2;
-    const t1 = setTimeout(() => { if (!resaltarBusquedaEn(raiz, q)) t2 = setTimeout(() => resaltarBusquedaEn(raiz, q), 700); }, 150);
+    const fin = () => { if (!resaltarBusquedaEn(raiz, q)) { let r = ""; try { r = razonDe ? razonDe(q) : ""; } catch (e) {} setFranja(r || ""); } else setFranja(""); };
+    const t1 = setTimeout(() => { if (!resaltarBusquedaEn(raiz, q)) t2 = setTimeout(fin, 700); else setFranja(""); }, 150);
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, []);
-  return <span ref={ref} data-no-resaltar="" style={ { display: "none" } } />;
+  return (
+    <>
+      <span ref={ref} data-no-resaltar="" style={ { display: "none" } } />
+      {franja && <div className="mb-3 rounded-lg px-3 py-2 text-sm font-bold" role="status" style={ { background: "#FFF7CC", border: "2px solid #FFD100", color: "#001E62" } }>🔎 Coincide con tu búsqueda: {franja}</div>}
+    </>
+  );
 }
 function coincideTextoNumero(textos, numeros, q) {
   const qt = normBusq(q).trim();
@@ -17717,7 +17737,7 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
   const hayContacto = extras.length > 0 || waDistinto || !!c.barrio || !!c.correo;
   return (
     <div className="max-w-2xl xl:max-w-none">
-      <ResaltarBusqueda />
+      <ResaltarBusqueda razonDe={(q) => razonBusquedaMovil(c, q, hogarClientes)} />
       <button type="button" onClick={onVolver} className="text-xs font-medium mb-4" style={ { color: "#0072CE" } }>{volverLabel || "← Volver a Clientes"}</button>
       <div className="flex items-center justify-between gap-2 mb-1">
         <h1 className="text-xl font-extrabold break-words min-w-0">{c.nombre}</h1>
