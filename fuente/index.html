@@ -17713,7 +17713,8 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
   const botonCls = "block w-full text-center text-sm font-bold rounded-lg mt-2";
   const botonEstilo = { minHeight: 40, lineHeight: "37px", border: "1.5px solid #001E62", background: "#fff", color: "#001E62" };
   const elegirCiclo = (n) => confirmarAccion(null, `¿Confirmas que en Tigo el ciclo de ${c.nombre} es el ${pad(n)}?`, () => { onEditar(c.id, { cicloConfirmado: true, cicloManual: n === (movilFechasPrimeraFactura({ ...c, cicloManual: null }) || {}).ciclo ? null : n }); }, { si: "✓ Sí, es ese ciclo" });
-  const hayContacto = extras.length > 0 || !!c.barrio || !!c.correo;
+  const waDistinto = !!c.whatsapp && d8(c.whatsapp) !== d8(c.telefono);
+  const hayContacto = extras.length > 0 || waDistinto || !!c.barrio || !!c.correo;
   return (
     <div className="max-w-2xl xl:max-w-none">
       <ResaltarBusqueda />
@@ -17879,6 +17880,7 @@ function FichaClienteMovil({ comentarios, c, volverLabel, onVolver, onEditarForm
       <TarjetaApareceComoContacto lista={apareceComoContacto([c.telefono, c.whatsapp], { movilId: c.id }, hogarClientes, movilesTodos)} onAbrirHogar={onAbrirHogar} onAbrirMovil={onAbrirMovil} />
 
       {hayContacto && tarjeta("Contacto", filas([
+        waDistinto && ["WhatsApp", <span className="inline-flex items-center gap-2">{c.whatsapp}<NumeroAcciones tel={c.whatsapp} /><BotonLlamarChico tel={c.whatsapp} /></span>],
         extras.length > 0 && [extras.length > 1 ? "Teléfonos extra" : "Teléfono extra", <span className="inline-flex flex-col items-end gap-1">{extras.map((t) => <span key={t} className="inline-flex flex-col items-end"><span className="inline-flex items-center gap-2">{t}<NumeroAcciones tel={t} /><BotonLlamarChico tel={t} /></span><EtiquetaNumero tel={t} clientes={hogarClientes} moviles={movilesTodos} excluir={{ movilId: c.id }} onAbrirHogar={onAbrirHogar} onAbrirMovil={onAbrirMovil} /></span>)}</span>],
         !!c.correo && ["Correo del cliente", c.correo],
         !!c.barrio && ["Barrio", c.barrio],
