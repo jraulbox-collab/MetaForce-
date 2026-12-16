@@ -9940,10 +9940,12 @@ function mensajeVentaReferido(nombre) {
 // Máximo 1 vez cada 2 meses por número. Primero los que nunca lo recibieron y luego los que llevan más tiempo; al azar dentro de cada grupo.
 const DIAS_ENTRE_DIFUSIONES = 60;
 const MENSAJES_DIFUNDIR = [
-  (s) => `${s} 😊 Si puede, ¿me compartiría esta promo en su historia? Así logro llegar a más personas. Se lo agradecería mucho de corazón ♥️`,
-  (s) => `${s} 😊 Le quiero pedir un favorcito: ¿puede compartir esta promo en su historia de WhatsApp? Con eso me ayuda a llegar a más personas. Muchas gracias de corazón ♥️`,
-  (s) => `${s} 😊 ¿Me haría el favor de publicar esta promo en su estado? Entre más personas la vean, mejor me va. Se lo agradezco muchísimo ♥️`,
+  (s) => `${s} 😊 Le quiero pedir un favorcito: ¿me ayudaría compartiendo esta promo en su estado? Seguro a alguien de su familia o amistades le sirve, y a mí me ayuda a llegar a más personas. Muchas gracias de corazón ♥️`,
+  (s) => `${s} 😊 Usted ya sabe que conmigo siempre puede contar para lo que necesite de su servicio. Hoy yo le pido un favor: ¿puede compartir esta promo en su estado? Con eso me ayuda muchísimo. Se lo agradezco de corazón ♥️`,
+  (s) => `${s} 😊 Le escribo con una petición sencilla: si le parece bien, ¿podría compartir esta promo en su estado de WhatsApp? Si no puede, no se preocupe, igual muchas gracias por su tiempo ♥️`,
 ];
+// La versión 1 habla de "su servicio": solo para clientes, nunca para contactos o referidos.
+const VERSIONES_CONTACTO = [0, 2];
 function hashTexto(t) { let h = 0; const x = String(t); for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; return Math.abs(h); }
 function calcularDifusion(clientes, convergencias, ahoraMs) {
   const hoyISO = fechaLocalISO(new Date(ahoraMs));
@@ -9958,7 +9960,9 @@ function calcularDifusion(clientes, convergencias, ahoraMs) {
     if (e.noEscribir || (e.difEn && new Date(e.difEn).getTime() > limite)) { if (esTitular) vistos.add(k); return; } // el mismo número no vuelve a entrar como contacto de otro cliente
     if (!esTitular && !yaEscrito(e)) return; // un contacto nunca recibe esto como primer mensaje
     vistos.add(k);
-    const ver = e.difVer !== undefined && e.difVer !== null ? (Number(e.difVer) + 1) % MENSAJES_DIFUNDIR.length : hashTexto(k) % MENSAJES_DIFUNDIR.length;
+    const permitidas = esTitular ? [0, 1, 2] : VERSIONES_CONTACTO;
+    const ultV = e.difVer !== undefined && e.difVer !== null ? Number(e.difVer) : -1;
+    const ver = ultV < 0 ? permitidas[hashTexto(k) % permitidas.length] : (permitidas.find((v) => v > ultV) ?? permitidas[0]);
     lista.push({ id: owner.id, k, tel: String(linkTel || tel).trim(), nombre, esTitular, ver, ultima: e.difEn || "", azar: hashTexto(k + hoyISO) });
   };
   (clientes || []).forEach((c) => {
