@@ -4925,8 +4925,9 @@ function App() {
     items.forEach((it, k) => { it.o = k; if (!it.grupo) it.grupo = it.t === "v" ? "ventas" : it.t === "in" ? "inst" : "cobro"; });
     items.sort((a, b) => (PRIO_GRUPO[a.grupo] - PRIO_GRUPO[b.grupo]) || (a.o - b.o));
     // Si hay un tipo seleccionado (Cobros, Ventas o Instalación) se envía solo ese; sin selección, todos.
-    const grupoSel = { cobros: "cobro", ventas: "ventas", instalacion: "inst" }[seccionMensajes];
-    const lista = grupoSel ? items.filter((it) => it.grupo === grupoSel) : items;
+    // Cobros incluye la 1ra factura (grupo "f1") y el resto de cobros (grupo "cobro").
+    const gruposSel = { cobros: ["f1", "cobro"], ventas: ["ventas"], instalacion: ["inst"] }[seccionMensajes];
+    const lista = gruposSel ? items.filter((it) => gruposSel.includes(it.grupo)) : items;
     // Los que ya se abrieron antes no entran a la cadena: se revisan al final.
     const nuevos = lista.filter((it) => !aperturaDe(it));
     guardarRevisar(lista.filter((it) => aperturaDe(it) && it.t !== "ch" && it.t !== "cm"));
