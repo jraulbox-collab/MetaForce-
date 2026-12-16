@@ -9955,9 +9955,8 @@ function calcularDifusion(clientes, convergencias, ahoraMs) {
     const k = d8(tel);
     if (k.length < 7 || vistos.has(k)) return;
     const e = (owner.ventaMsg || {})[k] || {};
-    if (e.noEscribir) return;
+    if (e.noEscribir || (e.difEn && new Date(e.difEn).getTime() > limite)) { if (esTitular) vistos.add(k); return; } // el mismo número no vuelve a entrar como contacto de otro cliente
     if (!esTitular && !yaEscrito(e)) return; // un contacto nunca recibe esto como primer mensaje
-    if (e.difEn && new Date(e.difEn).getTime() > limite) return;
     vistos.add(k);
     const ver = e.difVer !== undefined && e.difVer !== null ? (Number(e.difVer) + 1) % MENSAJES_DIFUNDIR.length : hashTexto(k) % MENSAJES_DIFUNDIR.length;
     lista.push({ id: owner.id, k, tel: String(linkTel || tel).trim(), nombre, esTitular, ver, ultima: e.difEn || "", azar: hashTexto(k + hoyISO) });
