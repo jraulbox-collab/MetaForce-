@@ -12236,6 +12236,21 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
   const nCobrados = pagadosVista.length;
   const nTotalCobro = nCobrados + rescateCandidatos.length;
   const pctCobrado = nTotalCobro ? Math.round((nCobrados / nTotalCobro) * 100) : 0;
+  // Comparación discreta: cuánto llevaba el ciclo anterior en este mismo día del mes anterior (según la fecha en que se marcó pagada cada 1ra factura).
+  const cobroAnterior = (() => {
+    if (!periodoRescateActivo) return null;
+    const prev = sumarMesClave(periodoRescateActivo, -1);
+    const h = new Date();
+    const diaTop = new Date(h.getFullYear(), h.getMonth(), 0).getDate();
+    const corte = fechaLocalISO(new Date(h.getFullYear(), h.getMonth() - 1, Math.min(h.getDate(), diaTop)));
+    const hogarPrev = clientes.filter((c) => c.fechaInstalacion && periodoDelCliente(c) === prev);
+    const movilPrev = esquemaNuevo(prev) ? convergencias.filter((c) => periodoComision(fechaActivacionMovil(c)) === prev && (c.f1_estado === "pagada" || movilCuentaParaComision(c))) : [];
+    const todos = [...hogarPrev, ...movilPrev];
+    const pagados = todos.filter((c) => c.f1_estado === "pagada");
+    if (!todos.length || pagados.some((c) => !c.f1_pagadaEn || isNaN(new Date(c.f1_pagadaEn).getTime()))) return null; // sin fecha de pago no se puede comparar con honestidad
+    const alCorte = pagados.filter((c) => fechaLocalISO(new Date(c.f1_pagadaEn)) <= corte).length;
+    return { n: alCorte, total: todos.length, pct: Math.round((alCorte / todos.length) * 100), corte };
+  })();
   const modalRevision = (
     mostrarRevisionDiaria && (
         <RevisionDiariaModal
@@ -12817,6 +12832,9 @@ function Dashboard({ comentarios, onComentar, onMarcarInstalado, onReprogramarIn
                   <div className="px-3 pb-3">
                     <div className="flex justify-between text-xs mb-1.5"><b style={ { color: "#001E62" } }>{pctCobrado}% cobrados</b><span style={ { color: "#5A6680" } }>{nCobrados} de {nTotalCobro}</span></div>
                     <div role="progressbar" aria-valuenow={pctCobrado} aria-valuemin={0} aria-valuemax={100} className="rounded-full overflow-hidden" style={ { height: 8, background: "#fff" } }><div style={ { width: pctCobrado + "%", height: 8, background: "#0072CE" } } /></div>
+                    {cobroAnterior && (() => { const d = nCobrados - cobroAnterior.n; return (
+                      <div className="text-[11px] mt-1.5" style={ { color: "#5A6680" } }>Mes anterior, {fmtFecha(cobroAnterior.corte)}: {cobroAnterior.pct}% · {cobroAnterior.n} de {cobroAnterior.total} · {d === 0 ? "vas igual" : d > 0 ? "vas " + d + " más" : "vas " + Math.abs(d) + " menos"}</div>
+                    ); })()}
                     <div className="flex gap-2 mt-3">
                       <button type="button" onClick={() => setMostrarRevisionDiaria(true)} className="rounded-lg text-white font-bold text-[13px]" style={ { flex: "1.4 1 0", minHeight: 44, background: "#001E62" } }>Revisar uno a uno</button>
                       <button type="button" onClick={onAbrirComision} className="flex-1 rounded-lg font-bold text-[13px]" style={ { minHeight: 44, background: "#fff", color: "#001E62", border: "1.5px solid #001E62" } }>Ver lista</button>
