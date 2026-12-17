@@ -3207,6 +3207,7 @@ function IconoBarra({ name, size = 24 }) {
     clock: <React.Fragment><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></React.Fragment>,
     gear: <React.Fragment><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" /></React.Fragment>,
     chart: <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />,
+    moneda: <React.Fragment><circle cx="12" cy="12" r="9" /><path d="M14.6 9.3c-.6-.8-1.6-1.2-2.6-1.1-1.4.1-2.3.9-2.3 2 0 2.5 5 1.4 5 4 0 1.1-1 2-2.5 2.1-1.2.1-2.3-.4-2.9-1.3M12 6.6v1.4M12 16v1.4" /></React.Fragment>,
     pin: <React.Fragment><path d="M12 21s6.5-5.6 6.5-11A6.5 6.5 0 0 0 5.5 10c0 5.4 6.5 11 6.5 11z" /><circle cx="12" cy="10" r="2.4" /></React.Fragment>,
   };
   return (
@@ -5111,6 +5112,21 @@ function App() {
     setResumenCadena({ total: cadena.items.length, env });
     guardarCadena(null);
   }
+  // "Asegurar comisión" desde la barra de abajo: lleva al Dashboard y abre la herramienta a pantalla completa (igual que el botón del Dashboard).
+  const hayCicloRescate = (() => {
+    const h0 = new Date();
+    h0.setHours(0, 0, 0, 0);
+    return [-1, -2].some((d) => { const l = fechaLimitePrimeraFactura(sumarMesClave(periodoActualApp, d)); return !!l && l >= h0; });
+  })();
+  function abrirComisionDesdeBarra() {
+    if (comisionAbierta) return;
+    navegarA("dashboard");
+    memoriaCobros.rescateSeleccion = {};
+    comisionRestaurar.current = false;
+    comisionPasoSimple.current = true;
+    try { window.history.pushState({ mf: true, tab: "dashboard", comision: true, clienteDetalleId: null, origenDetalle }, ""); } catch (e) {}
+    setComisionAbierta(true);
+  }
   function tocarPestana(key) {
     if (tab === key) {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -5475,11 +5491,11 @@ function App() {
           { key: "dashboard", label: "Inicio", icon: "home" },
           { key: "clientes", label: "Clientes", icon: "users" },
           { key: "alertas", label: "Mensajes", icon: "cash", badge: conteoMsj ? conteoMsj.total : stats.alHoy },
-          { key: "barrios", label: "Barrios", icon: "pin" },
+          hayCicloRescate ? { key: "comision", label: "Comisión", icon: "moneda" } : { key: "barrios", label: "Barrios", icon: "pin" },
         ].map((item) => (
           <button
             key={item.key}
-            onClick={() => tocarPestana(item.key)}
+            onClick={() => (item.key === "comision" ? abrirComisionDesdeBarra() : tocarPestana(item.key))}
             aria-label={item.label}
             className={"mf-tab" + (tab === item.key ? " on" : "")}
           >
@@ -5712,10 +5728,11 @@ function App() {
               {[
                 { key: "precierre", label: "Precierre", icon: "receipt" },
                 { key: "historial", label: "Historial", icon: "clock" },
+                { key: "barrios", label: "Barrios", icon: "pin" },
               ].map((item) => (
                 <button
                   key={item.key}
-                  onClick={() => { setTab(item.key); setMostrarMasMenu(false); } }
+                  onClick={() => { if (item.key === "barrios") { setBarrioInicial(null); setBarriosVista(null); } setTab(item.key); setMostrarMasMenu(false); } }
                   className={"mf-fila" + (tab === item.key ? " on" : "")}
                 >
                   <IconoBarra name={item.icon} size={22} />
