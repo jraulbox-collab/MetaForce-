@@ -5494,8 +5494,8 @@ function App() {
         {[
           { key: "dashboard", label: "Inicio", icon: "home" },
           { key: "clientes", label: "Clientes", icon: "users" },
-          { key: "alertas", label: "Mensajes", icon: "cash", badge: conteoMsj ? conteoMsj.total : stats.alHoy },
           hayCicloRescate ? { key: "comision", label: "Comisión", icon: "moneda" } : { key: "barrios", label: "Barrios", icon: "pin" },
+          { key: "alertas", label: "Mensajes", icon: "cash", badge: conteoMsj ? conteoMsj.total : stats.alHoy },
         ].map((item) => (
           <button
             key={item.key}
