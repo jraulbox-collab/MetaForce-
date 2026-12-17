@@ -3314,10 +3314,11 @@ function App() {
     }
     return vm;
   }
-  function marcarCobro(id, valor) {
-    if (convergencias.some((m) => m.id === id)) editarConvergencia(id, { cobroMarca: valor }, { sinRegistro: true });
-    else actualizarClientes((prev) => prev.map((c) => (c.id === id ? { ...c, cobroMarca: valor } : c)));
+  function guardarCobroCampos(id, datos) {
+    if (convergencias.some((m) => m.id === id)) editarConvergencia(id, datos, { sinRegistro: true });
+    else actualizarClientes((prev) => prev.map((c) => (c.id === id ? { ...c, ...datos } : c)));
   }
+  function marcarCobro(id, valor) { guardarCobroCampos(id, { cobroMarca: valor }); }
   function cambiarVentaMsg(idCliente, k, cambio) {
     const mov = convergencias.find((m) => m.id === idCliente);
     if (mov) {
@@ -5793,7 +5794,7 @@ function App() {
         ) : (
         <React.Fragment>
         {tab === "dashboard" && (
-          <Dashboard onMarcarCobro={marcarCobro} comentarios={comentarios} onComentar={agregarComentario}
+          <Dashboard onMarcarCobro={marcarCobro} onCobroCampos={guardarCobroCampos} comentarios={comentarios} onComentar={agregarComentario}
             onMarcarInstalado={cambiarFechaInstalacionDesdeOrden}
             onReprogramarInstalacion={reprogramarInstalacion}
             onMarcarAbono={marcarAbonoInicial}
@@ -6285,7 +6286,7 @@ function App() {
         onConfirmarRescate={confirmarRescate}
         onMarcarMovilPagada={(id) => editarConvergencia(id, { f1_estado: "pagada", f1_pagadaEn: new Date().toISOString() })}
         onDesmarcarMovilPagada={(id) => editarConvergencia(id, { f1_estado: "", f1_pagadaEn: null })}
-        onMarcarCobro={marcarCobro}
+        onMarcarCobro={marcarCobro} onCobroCampos={guardarCobroCampos}
         onVerClientes={(payload) => {
           guardarScrollComision();
           setComisionAbierta(false);
@@ -6966,6 +6967,40 @@ function MetaInput({ valor, onConfirmar, width, step }) {
 
 // Texto corto con el monto de cobro de un cliente: Hogar = lo que le falta de su 1ra factura
 // (con impuesto y prorrateo, menos lo ya pagado); Móvil = costo aproximado de su 1ra factura.
+// Mensajes para pedir la promesa de pago de la 1ra factura (sin nombre, monto, fecha ni caritas).
+const MENSAJES_COBRO = {
+  plazo: [
+    "Hola, le escribo de Tigo. Su primera factura está pendiente y es importante dejarla al día cuanto antes. ¿Me confirma por favor qué día la va a pagar? Así lo dejo anotado.",
+    "Buen día, le escribo de Tigo por su primera factura, que sigue pendiente. Mientras antes la pague, mejor para usted. ¿Me dice por favor cuándo piensa hacerlo?",
+    "Hola, le escribo de Tigo. Aún tiene pendiente el pago de su primera factura y conviene dejarlo resuelto pronto. ¿Me indica por favor qué día lo realizará?",
+  ],
+  vencida: [
+    "Hola, le escribo de Tigo. Su primera factura ya está vencida y necesito saber hoy cuándo la va a pagar, para ayudarle a dejarla al día. Quedo atento a su respuesta, por favor.",
+    "Buen día, su primera factura ya pasó su fecha de pago. Necesito que me confirme hoy cuándo la va a pagar, por favor, para ayudarle a regularizarla.",
+    "Hola, le escribo de Tigo. El pago de su primera factura está atrasado y es urgente resolverlo. ¿Me responde por favor hoy cuándo la pagará?",
+  ],
+  prometio: [
+    "Hola, solo paso a recordarle el pago que quedamos en hacer. ¿Ya pudo realizarlo? Si ya lo hizo, me envía por favor el comprobante por aquí.",
+    "Buen día, le escribo por el pago que quedamos en hacer. ¿Ya lo realizó? Si es así, por favor envíeme el comprobante por aquí.",
+    "Hola, le recuerdo el pago que acordamos. ¿Ya pudo hacerlo? Cuando lo haga, me manda por favor el comprobante.",
+  ],
+};
+// Mensaje para un número adicional (familiar o contacto): no revela deuda, monto ni fechas.
+function mensajeCobroAdicional(c, movil) {
+  const nombre = primerNombre(c);
+  if (movil) return `Hola, le escribo de Tigo por la línea ${String(c.telefono || "").replace(/\D/g, "")} de ${nombre}. ¿Me ayuda por favor avisándole que me escriba?`;
+  let barrio = "";
+  try { barrio = String(leerBloqueTigo(c.observaciones).barrio || c.barrio || "").trim(); } catch (e) { barrio = String(c.barrio || "").trim(); }
+  return `Hola, le escribo de Tigo por el servicio de internet de ${nombre}${barrio ? ", en el barrio " + tituloEs(barrio) : ""}. ¿Me ayuda por favor avisándole que me escriba?`;
+}
+// Elige una variante distinta a la última que se copió para ese cliente (formato guardado "tipo:índice").
+function elegirVarianteCobro(tipo, ultima) {
+  const n = MENSAJES_COBRO[tipo].length;
+  const [t, i] = String(ultima || "").split(":");
+  const prev = t === tipo ? parseInt(i, 10) : -1;
+  const opciones = [...Array(n).keys()].filter((k) => k !== prev);
+  return opciones[Math.floor(Math.random() * opciones.length)];
+}
 function textoMontoCobro(c, movil) {
   try {
     if (movil) {
@@ -10960,7 +10995,7 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
   );
 }
 
-function Dashboard({ onMarcarCobro, comentarios, onComentar, onMarcarInstalado, onReprogramarInstalacion, onCopiarMensajeInstalacion, copiedKey, onMarcarAbono, periodoDash: periodoDashProp, onPeriodoDash, ordenDashboard, onOrdenDashboard, modoOrden: modoOrdenProp, onModoOrden, umbralProrrateo = 25, stats, clientes, metas, onActualizarMeta, convergencias, onNuevo, onVerClientes, onActualizarEstadoFactura, onCopiarSuscriptor, copiedSubKey, onDescartarCliente, onConfirmarRescate, onMarcarMovilPagada, onDesmarcarMovilPagada, vista = "dashboard", onIrACobros, onIrAMensajes, msgHoy, onAbrirComision, onIrAVentas, onVerCliente, onAbrirBarrios, clientesBarrios, ajustesBarrios, visitasBarrios, onReportarVisita, prospectosBarrios, onAbrirProspectos }) {
+function Dashboard({ onMarcarCobro, onCobroCampos, comentarios, onComentar, onMarcarInstalado, onReprogramarInstalacion, onCopiarMensajeInstalacion, copiedKey, onMarcarAbono, periodoDash: periodoDashProp, onPeriodoDash, ordenDashboard, onOrdenDashboard, modoOrden: modoOrdenProp, onModoOrden, umbralProrrateo = 25, stats, clientes, metas, onActualizarMeta, convergencias, onNuevo, onVerClientes, onActualizarEstadoFactura, onCopiarSuscriptor, copiedSubKey, onDescartarCliente, onConfirmarRescate, onMarcarMovilPagada, onDesmarcarMovilPagada, vista = "dashboard", onIrACobros, onIrAMensajes, msgHoy, onAbrirComision, onIrAVentas, onVerCliente, onAbrirBarrios, clientesBarrios, ajustesBarrios, visitasBarrios, onReportarVisita, prospectosBarrios, onAbrirProspectos }) {
   const [vmTotal, setVmTotal] = useState(false); // tarjeta Ventas por mensajes: Mes / Total
   const [vmDetalle, setVmDetalle] = useState(false);
   const periodoActual = periodoComision(fechaLocalISO(new Date()));
@@ -10993,6 +11028,8 @@ function Dashboard({ onMarcarCobro, comentarios, onComentar, onMarcarInstalado, 
   const [verPagados, setVerPagados] = useState(false);
   const [montoAbierto, setMontoAbierto] = useState({});
   const [rescateSeleccion, setRescateSeleccion] = useState(() => (memoriaCobros.retorno ? { ...memoriaCobros.rescateSeleccion } : {}));
+  const [copiadoMsgKey, setCopiadoMsgKey] = useState(null); // "idCliente:número" del último mensaje de cobro copiado
+  const [verChatFila, setVerChatFila] = useState(false);
   const [copiadoSusId, setCopiadoSusId] = useState(null); // cliente cuyo N° se acaba de copiar en la lista de cobros
   const [menuFila, setMenuFila] = useState(null); // cliente con el menú ⋯ abierto
   const [verTelFila, setVerTelFila] = useState(false);
@@ -12147,6 +12184,8 @@ function Dashboard({ onMarcarCobro, comentarios, onComentar, onMarcarInstalado, 
   const ordenarFiltrar = (arr) => {
     let r = [...arr];
     if (filtroRescate.hogar !== filtroRescate.movil) r = r.filter((c) => (idsMovilHoy.has(c.id) ? filtroRescate.movil : filtroRescate.hogar));
+    const marcasOn = ["pagara", "no", "sin"].filter((k) => filtroRescate[k]);
+    if (marcasOn.length) r = r.filter((c) => marcasOn.includes(c.cobroMarca === "pagara" ? "pagara" : c.cobroMarca === "no" ? "no" : "sin"));
     const q = busqRescate.trim();
     if (q) {
       const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -12180,6 +12219,25 @@ function Dashboard({ onMarcarCobro, comentarios, onComentar, onMarcarInstalado, 
   };
   // Lo que se copia: Hogar = N° de suscriptor; Móvil = número de la línea (guardado en el teléfono del cliente).
   const numCopiar = (c, movil) => (movil ? String(c.telefono || "").replace(/\D/g, "") : String(c.numeroSuscriptor || "").replace(/\D/g, ""));
+  // Copia el mensaje de cobro (titular o adicional) al portapapeles y anota cuándo se escribió.
+  const copiarMensajeCobro = (c, movil, num) => {
+    if (c.cobroMarca === "no") return; // marcado "No quiere pagar": el chat se abre sin mensaje
+    const adicional = /^Contacto/.test(num.et);
+    let texto;
+    let ver = c.cobroMsgVer || "";
+    if (adicional) texto = mensajeCobroAdicional(c, movil);
+    else {
+      const v = textoVence(c, movil);
+      const tipo = c.cobroMarca === "pagara" ? "prometio" : v && v.t.charAt(0) === "−" ? "vencida" : "plazo";
+      const i = elegirVarianteCobro(tipo, c.cobroMsgVer);
+      texto = MENSAJES_COBRO[tipo][i];
+      ver = tipo + ":" + i;
+    }
+    try { navigator.clipboard?.writeText(texto).catch(() => {}); } catch (err) {}
+    setCopiadoMsgKey(c.id + ":" + num.d);
+    setTimeout(() => setCopiadoMsgKey((x) => (x === c.id + ":" + num.d ? null : x)), 3000);
+    if (onCobroCampos) onCobroCampos(c.id, { cobroMsgEn: new Date().toISOString(), cobroMsgVer: ver });
+  };
   const filaCobro = (c) => {
     const movil = idsMovilHoy.has(c.id);
     const sel = !!rescateSeleccion[c.id];
@@ -12188,6 +12246,9 @@ function Dashboard({ onMarcarCobro, comentarios, onComentar, onMarcarInstalado, 
     const ultimo = comentariosDe(comentarios, c.id)[0];
     const abierto = menuFila === c.id;
     const numeros = abierto ? numerosDelCliente(c, movil) : [];
+    // Chat: el número propio del cliente (WhatsApp, o el principal) + sus contactos adicionales.
+    const propioChat = numeros.find((x) => x.et === "WhatsApp") || numeros[0];
+    const chatNums = numeros.length ? [propioChat, ...numeros.filter((x) => /^Contacto/.test(x.et))] : [];
     const accion = { minHeight: 40, border: "1px solid #001E62", color: "#001E62", background: "#fff" };
     return (
       <div key={c.id} className="rounded-xl border" style={ { borderColor: abierto ? "#001E62" : sel ? "#0072CE" : "#DFE5EF", background: sel ? "#E3EDFA" : "white" } }>
@@ -12222,17 +12283,23 @@ function Dashboard({ onMarcarCobro, comentarios, onComentar, onMarcarInstalado, 
             {vence && <span style={ { color: vence.c } } aria-label={vence.a} title={vence.a}>{vence.t}</span>}
             {chipsCliente(c)}
           </div>
+          {c.cobroMsgEn && (() => {
+            const dd = Math.round((new Date(fechaLocalISO(new Date()) + "T12:00:00").getTime() - new Date(fechaLocalISO(new Date(c.cobroMsgEn)) + "T12:00:00").getTime()) / 86400000);
+            return <div className="text-xs" style={ { color: "#5A6680" } }>💬 Escrito {dd <= 0 ? "hoy" : `hace ${dd} d`}</div>;
+          })()}
           {ultimo && <div className="text-xs truncate" style={ { color: "#5A6680" } }>{fmtFecha(fechaLocalISO(new Date(ultimo.fecha)))}: {ultimo.texto}</div>}
         </div>
-        <button type="button" aria-label={abierto ? "Cerrar opciones" : c.cobroMarca === "pagara" ? "Más opciones. Marcado: va a pagar" : c.cobroMarca === "no" ? "Más opciones. Marcado: no quiere pagar" : "Más opciones"} aria-expanded={abierto} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMenuFila(abierto ? null : c.id); setVerTelFila(false); }} className="shrink-0 flex items-center justify-center rounded-full font-extrabold" style={ { width: 36, height: 36, border: "1px solid #001E62", color: "#001E62", background: abierto ? "#E3EDFA" : "#fff" } }>{abierto ? "✕" : (c.cobroMarca === "pagara" ? "🤝" : c.cobroMarca === "no" ? "🚫" : "⋯")}</button>
+        <button type="button" aria-label={abierto ? "Cerrar opciones" : c.cobroMarca === "pagara" ? "Más opciones. Marcado: va a pagar" : c.cobroMarca === "no" ? "Más opciones. Marcado: no quiere pagar" : "Más opciones"} aria-expanded={abierto} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMenuFila(abierto ? null : c.id); setVerTelFila(false); setVerChatFila(false); }} className="shrink-0 flex items-center justify-center rounded-full font-extrabold" style={ { width: 36, height: 36, border: "1px solid #001E62", color: "#001E62", background: abierto ? "#E3EDFA" : "#fff" } }>{abierto ? "✕" : (c.cobroMarca === "pagara" ? "🤝" : c.cobroMarca === "no" ? "🚫" : "⋯")}</button>
       </label>
       {abierto && (
         <div className="px-2 pb-2">
           <div className="flex gap-1.5 text-xs font-bold">
             <button type="button" onClick={() => { setMenuFila(null); setConfirmFila({ c, estado: "pagada" }); } } className="flex-1 rounded-lg" style={ { ...accion, background: "#001E62", color: "#fff" } }>✓ Pagó</button>
-            {c.telefono && (
-              <a href={`https://wa.me/${telefonoWhatsapp(c.whatsapp || c.telefono)}`} target="_blank" rel="noopener noreferrer" className="flex-1 rounded-lg flex items-center justify-center" style={ { ...accion, textDecoration: "none" } }>💬 Chat</a>
-            )}
+            {chatNums.length > 0 && (chatNums.length === 1 ? (
+              <a href={`https://wa.me/${telefonoWhatsapp(chatNums[0].tel)}`} target="_blank" rel="noopener noreferrer" onClick={() => copiarMensajeCobro(c, movil, chatNums[0])} className="flex-1 rounded-lg flex items-center justify-center" style={ { ...accion, textDecoration: "none" } }>{copiadoMsgKey === c.id + ":" + chatNums[0].d ? "✓ Mensaje copiado" : "💬 Chat"}</a>
+            ) : (
+              <button type="button" aria-expanded={verChatFila} onClick={() => setVerChatFila(!verChatFila)} className="flex-1 rounded-lg" style={ { ...accion, background: verChatFila ? "#E3EDFA" : "#fff" } }>💬 Chat</button>
+            ))}
             {numeros.length > 0 && (
               <button type="button" aria-expanded={verTelFila} onClick={() => setVerTelFila(!verTelFila)} className="flex-1 rounded-lg" style={ { ...accion, background: verTelFila ? "#E3EDFA" : "#fff" } }>📞 Llamar</button>
             )}
@@ -12246,6 +12313,11 @@ function Dashboard({ onMarcarCobro, comentarios, onComentar, onMarcarInstalado, 
               );
             })}
           </div>
+          {verChatFila && chatNums.length > 1 && chatNums.map((x) => (
+            <a key={"w" + x.d} href={`https://wa.me/${telefonoWhatsapp(x.tel)}`} target="_blank" rel="noopener noreferrer" onClick={() => copiarMensajeCobro(c, movil, x)} className="flex justify-between gap-3 px-2 py-3 text-sm" style={ { borderTop: "1px solid #EEF2F9", color: "#001E62", textDecoration: "none" } }>
+              <span>{x.et} · {x.tel}</span><span className="font-bold">{copiadoMsgKey === c.id + ":" + x.d ? "✓ Mensaje copiado" : "💬 Chat"}</span>
+            </a>
+          ))}
           {verTelFila && numeros.map((x) => (
             <a key={x.d} href={"tel:+507" + x.d} onClick={() => setMenuFila(null)} className="flex justify-between gap-3 px-2 py-3 text-sm" style={ { borderTop: "1px solid #EEF2F9", color: "#001E62", textDecoration: "none" } }>
               <span>{x.et} · {x.tel}</span><span className="font-bold">Llamar</span>
@@ -12471,7 +12543,14 @@ function Dashboard({ onMarcarCobro, comentarios, onComentar, onMarcarInstalado, 
                 const nHogar = todos.filter((c) => !idsMovilHoy.has(c.id)).length;
                 const nMovil = todos.length - nHogar;
                 const chips = [["hogar", "Hogar", nHogar], ["movil", "Móvil", nMovil]].filter(([k, , n]) => n > 0 && n < todos.length || filtroRescate[k]);
-                const hay = filtroRescate.hogar || filtroRescate.movil;
+                const marcaDe = (c) => (c.cobroMarca === "pagara" ? "pagara" : c.cobroMarca === "no" ? "no" : "sin");
+                const nPagara = todos.filter((c) => marcaDe(c) === "pagara").length;
+                const nNo = todos.filter((c) => marcaDe(c) === "no").length;
+                const nSin = todos.length - nPagara - nNo;
+                const chipsMarca = (nPagara + nNo > 0 || filtroRescate.pagara || filtroRescate.no || filtroRescate.sin)
+                  ? [["pagara", "🤝", nPagara, "Va a pagar"], ["no", "🚫", nNo, "No quiere pagar"], ["sin", "Sin marcar", nSin, "Sin marcar"]].filter(([k, , n]) => n > 0 || filtroRescate[k])
+                  : [];
+                const hay = filtroRescate.hogar || filtroRescate.movil || filtroRescate.pagara || filtroRescate.no || filtroRescate.sin;
                 return (
                   <div className="flex items-center gap-2 mb-3" style={ { overflowX: "auto", whiteSpace: "nowrap", paddingBottom: 2 } }>
                     {chips.map(([k, t, n]) => (
@@ -12480,6 +12559,17 @@ function Dashboard({ onMarcarCobro, comentarios, onComentar, onMarcarInstalado, 
                         type="button"
                         onClick={() => setFiltroRescate((f) => ({ ...f, [k]: !f[k] }))}
                         aria-pressed={!!filtroRescate[k]}
+                        className="text-xs font-bold rounded-full px-2.5 shrink-0"
+                        style={ { minHeight: 32, border: "1.5px solid #001E62", color: filtroRescate[k] ? "#fff" : "#001E62", background: filtroRescate[k] ? "#001E62" : "#fff" } }
+                      >{t} {n}</button>
+                    ))}
+                    {chipsMarca.map(([k, t, n, nom]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setFiltroRescate((f) => ({ ...f, [k]: !f[k] }))}
+                        aria-pressed={!!filtroRescate[k]}
+                        aria-label={nom + " " + n}
                         className="text-xs font-bold rounded-full px-2.5 shrink-0"
                         style={ { minHeight: 32, border: "1.5px solid #001E62", color: filtroRescate[k] ? "#fff" : "#001E62", background: filtroRescate[k] ? "#001E62" : "#fff" } }
                       >{t} {n}</button>
