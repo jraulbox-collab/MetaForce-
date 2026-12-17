@@ -12174,7 +12174,7 @@ function Dashboard({ onMarcarCobro, comentarios, onComentar, onMarcarInstalado, 
       const v = movil ? (movilFechasPrimeraFactura(c) || {}).metaISO : vencimientoPrimeraFacturaHogar(c);
       if (!v) return null;
       const dd = Math.round((new Date(v + "T12:00:00").getTime() - new Date(fechaLocalISO(new Date()) + "T12:00:00").getTime()) / 86400000);
-      return dd < 0 ? { t: `venció hace ${-dd} d`, c: "#B45309" } : dd === 0 ? { t: "vence hoy", c: "#B45309" } : { t: `vence en ${dd} d`, c: "#5A6680" };
+      return dd < 0 ? { t: `−${-dd} d`, c: "#B45309", a: `venció hace ${-dd} días` } : dd === 0 ? { t: "hoy", c: "#B45309", a: "vence hoy" } : { t: `+${dd} d`, c: "#5A6680", a: `le quedan ${dd} días` };
     } catch (e) { return null; }
   };
   // Lo que se copia: Hogar = N° de suscriptor; Móvil = número de la línea (guardado en el teléfono del cliente).
@@ -12218,7 +12218,7 @@ function Dashboard({ onMarcarCobro, comentarios, onComentar, onMarcarInstalado, 
               )}</button>
             )}
             {plan && <span>{plan}</span>}
-            {vence && <span style={ { color: vence.c } }>{movil ? vence.t : vence.t.replace("vence en ", "").replace("venció ", "")}</span>}
+            {vence && <span style={ { color: vence.c } } aria-label={vence.a} title={vence.a}>{vence.t}</span>}
             {chipsCliente(c)}
           </div>
           {ultimo && <div className="text-xs truncate" style={ { color: "#5A6680" } }>{fmtFecha(fechaLocalISO(new Date(ultimo.fecha)))}: {ultimo.texto}</div>}
