@@ -5187,8 +5187,8 @@ function App() {
       const d = y - ultimo;
       if (Math.abs(d) < 6) return;
       ultimo = y;
-      if (y < 60 || d < 0) setBarraEscondida(false);
-      else setBarraEscondida(true);
+      // La barra de abajo ahora queda siempre visible (ya no se esconde al bajar).
+      setBarraEscondida(false);
     }
     window.addEventListener("scroll", alScroll, { passive: true });
     return () => window.removeEventListener("scroll", alScroll);
@@ -5443,7 +5443,7 @@ function App() {
                   {item.label}
                 </span>
                 {!!item.badge && (
-                  <span className="text-[11px] font-bold px-1.5 py-0.5 animate-pulse" style={ { background: "#FFD100", color: "#001E62", borderRadius: 8 } }>
+                  <span className="text-[10px] font-bold px-1.5" style={ { background: "#FFFFFF", color: "#001E62", borderRadius: 8, minWidth: 15, textAlign: "center", lineHeight: "15px" } } aria-label={`${item.badge} cobros de 1ra factura por enviar`}>
                     {item.badge}
                   </span>
                 )}
