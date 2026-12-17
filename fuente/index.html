@@ -76,7 +76,6 @@
     .mf-fade { animation: mfFade .18s ease-out; }
     .mf-fade-tab { animation: mfFade .22s ease-out; }
     .mf-aviso { animation: mfSube .25s ease-out; }
-    .mf-badge { animation: mfLatido .45s ease-out; }
     .fixed.inset-0 { animation: mfFondo .2s ease-out; }
     .fixed.inset-0 > div { animation: mfSube .25s cubic-bezier(.2,.8,.2,1); }
     div[style*="width"][style*="%"] { transition: width .6s ease; }
@@ -102,7 +101,7 @@
   .mf-tab.on .mf-tab-ico { background: rgba(255,255,255,0.18); padding: 0 14px; }
   .mf-tab:active .mf-tab-ico { background: rgba(255,255,255,0.1); }
   .mf-tab-lbl { font-size: 13px; }
-  .mf-badge { position: absolute; top: -5px; right: 5px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #FFD100; color: #001E62; border: 2px solid #FFF3DC; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .mf-badge { position: absolute; top: -3px; right: 7px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: #FFFFFF; color: #001E62; border: 0; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
   .mf-fab { transition: bottom .25s, opacity .2s, transform .12s; }
   @media (orientation: landscape) { .mf-nav, .mf-fab, .mf-aviso { transition: none; } }
   .mf-fab:active { transform: scale(0.94); }
@@ -4760,12 +4759,14 @@ function App() {
     const hoyD = new Date(); hoyD.setHours(0, 0, 0, 0);
     const perCom = [-1, -2].map((d) => sumarMesClave(periodoActualApp, d)).map((pp) => ({ pp, limite: fechaLimitePrimeraFactura(pp) })).filter((x) => x.limite && x.limite >= hoyD).sort((a, b) => a.limite - b.limite)[0];
     const hayComision = !!perCom && (clientesActivos.some((c) => c.f1_estado !== "pagada" && c.fechaInstalacion && periodoDelCliente(c) === perCom.pp) || (esquemaNuevo(perCom.pp) && convergencias.some((c) => c.f1_estado !== "pagada" && periodoDelMovil(c) === perCom.pp && movilCuentaParaComision(c))));
-    return { nCobros, nVentas, nSaludos, nInstal, hayComision, total: nCobros + nVentas + nSaludos + nInstal };
+    // Para la burbuja de la barra: solo los cobros de la 1ra factura (Hogar: factura n=1; Móvil: hitos m1-m3, sin 2ª/3ª).
+    const nPrimera = alertasCobroVis.filter((a) => a.factura && a.factura.n === 1).length + alertasMovilVis.filter((a) => !(a.milestone && a.milestone.n >= 2)).length;
+    return { nCobros, nVentas, nSaludos, nInstal, nPrimera, hayComision, total: nCobros + nVentas + nSaludos + nInstal };
   })();
   const navItems = [
     { key: "dashboard", label: "Dashboard", icon: "chart" },
     { key: "clientes", label: "Clientes", icon: "users" },
-    { key: "alertas", label: "Mensajes", icon: "cash", badge: conteoMsj ? conteoMsj.total : stats.alHoy },
+    { key: "alertas", label: "Mensajes", icon: "cash", badge: conteoMsj ? conteoMsj.nPrimera : stats.alHoy },
     { key: "precierre", label: "Precierre", icon: "receipt" },
     { key: "historial", label: "Historial", icon: "clock" },
   ];
@@ -5495,7 +5496,7 @@ function App() {
           { key: "dashboard", label: "Inicio", icon: "home" },
           { key: "clientes", label: "Clientes", icon: "users" },
           hayCicloRescate ? { key: "comision", label: "Comisión", icon: "moneda" } : { key: "barrios", label: "Barrios", icon: "pin" },
-          { key: "alertas", label: "Mensajes", icon: "cash", badge: conteoMsj ? conteoMsj.total : stats.alHoy },
+          { key: "alertas", label: "Mensajes", icon: "cash", badge: conteoMsj ? conteoMsj.nPrimera : stats.alHoy },
         ].map((item) => (
           <button
             key={item.key}
@@ -5506,7 +5507,7 @@ function App() {
             <span className="mf-tab-ico">
               <IconoBarra name={item.icon} />
               {!!item.badge && (
-                <span key={item.badge} className="mf-badge" aria-label={`${item.badge} mensajes por enviar`}>
+                <span key={item.badge} className="mf-badge" aria-label={`${item.badge} cobros de 1ra factura por enviar`}>
                   {item.badge > 9 ? "9+" : item.badge}
                 </span>
               )}
