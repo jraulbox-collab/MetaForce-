@@ -8480,7 +8480,8 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
     const hoy = fechaLocalISO();
     const azar = (id) => { let h = 7; const t = hoy + "|" + id; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 1000003; return h / 1000003; };
     const ok = candidatos.filter((c) => c.min <= mins);
-    const val = (c) => c.score + 15 * (c.min / mins);
+    // Un poco de azar diario (hasta 12 puntos) para que los mejores no sean siempre los mismos.
+    const val = (c) => c.score + 15 * (c.min / mins) + 12 * azar("m" + c.e.id);
     const m = []; const porZ = new Map();
     for (const c of ok.slice().sort((a, b) => val(b) - val(a))) {
       const k = c.e.corregimiento;
