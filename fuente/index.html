@@ -12693,10 +12693,15 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
                   const dB = rescateDiasRestantes === null ? "" : rescateDiasRestantes <= 0 ? "Vence hoy" : rescateDiasRestantes === 1 ? "Queda 1 día" : `${rescateDiasRestantes} días`;
                   const hastaB = comisionMaximaHoy.completo && comisionConfirmadaHoy.completo && comisionMaximaHoy.total > comisionConfirmadaHoy.total + 0.005 ? comisionMaximaHoy.total : null;
                   return (
+                    <>
+                    <div className="flex items-center gap-1.5 mb-1.5" style={ { background: urgB ? "#FFF6E3" : "#EEF3FB", border: "1.5px solid " + (urgB ? "#B45309" : "#001E62"), borderRadius: 12, padding: "4px 6px 4px 10px", color: urgB ? "#B45309" : "#001E62", fontWeight: 700 } }>
+                      <span className="text-xs flex-1" style={ { minWidth: 0 } }>{urgB ? "⚠ " : "⏳ "}Plazo de {mesLabel(periodoRescateActivo).split(" ")[0].toLowerCase()}{vencB ? ": " + vencB : ""} · {rescateDiasRestantes === null ? "" : rescateDiasRestantes <= 0 ? "vence hoy" : rescateDiasRestantes === 1 ? "queda 1 día" : "quedan " + rescateDiasRestantes + " días"}</span>
+                      <button type="button" onClick={() => { setDiaTmp(String(diaLimitePrimeraFactura(periodoRescateActivo))); setEditandoDia((v) => !v); }} aria-label="Cambiar el día límite de cobro" title="Cambiar el día límite" className="inline-flex items-center justify-center rounded-full shrink-0" style={ { width: 40, height: 40, background: "#E3EDFA", color: "#0072CE", border: 0, fontSize: 18 } }>✎</button>
+                    </div>
                     <Plegable abierto={!(vista === "cobros" && resumenCorto && !editandoDia)}><div ref={lineaDiasRef} className="text-xs mb-1.5" style={ { color: urgB ? "#B45309" : "#5A6680", fontWeight: urgB ? 700 : 600 } }>
-                      ⏳ {dB}{vencB ? ` (vence ${vencB})` : ""} · {nPendB} pendiente{nPendB === 1 ? "" : "s"}{hastaB !== null ? <span> · hasta <b className="font-mono">{fmtMonto(hastaB)}</b></span> : null}
-                      <button type="button" onClick={() => { setDiaTmp(String(diaLimitePrimeraFactura(periodoRescateActivo))); setEditandoDia((v) => !v); }} aria-label="Cambiar el día límite de cobro" title="Cambiar el día límite" className="inline-flex items-center justify-center rounded-full align-middle" style={ { width: 28, height: 28, marginLeft: 6, background: "#E3EDFA", color: "#0072CE", border: 0, fontSize: 14 } }>✎</button>
+                      {nPendB} pendiente{nPendB === 1 ? "" : "s"}{hastaB !== null ? <span> · hasta <b className="font-mono">{fmtMonto(hastaB)}</b></span> : null}
                     </div></Plegable>
+                    </>
                   );
                 })()}
                 {editandoDia && periodoRescateActivo && (() => {
