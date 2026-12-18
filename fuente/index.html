@@ -8342,7 +8342,15 @@ function FormBarrioNuevo({ datos, inicial, onGuardar, onCancelar }) {
 }
 
 // ---------- Descubrir barrios: eliges cuánto manejar, te sugiere barrios nuevos y después anotas cómo te fue ----------
-const TIEMPOS_DESCUBRIR = [10, 20, 30, 40, 50, 60, 90];
+// Franjas de tiempo de manejo: cada barrio o corregimiento aparece solo en la franja que le toca.
+const FRANJAS_DESCUBRIR = [
+  { k: 15, lo: 0, hi: 15, t: "0-15 min" },
+  { k: 30, lo: 15, hi: 30, t: "16-30 min" },
+  { k: 45, lo: 30, hi: 45, t: "31-45 min" },
+  { k: 60, lo: 45, hi: 60, t: "46-60 min" },
+  { k: 90, lo: 60, hi: Infinity, t: "Más de 1 hora" },
+];
+const TIEMPOS_DESCUBRIR = FRANJAS_DESCUBRIR.map((f) => f.k);
 const COMPETENCIA_OPC = ["Más Móvil", "Otra", "Ninguna"];
 const QUIEN_NUMERO = ["Señora", "Esposo", "Otro"];
 // Un prospecto puede tener varios WhatsApp (por ejemplo la señora y el esposo que paga). Los guardados antes traen solo "whatsapp".
@@ -8471,7 +8479,7 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
   }, [todos, visitadosIds, contexto]);
   // Dos listas: ⭐ los mejores (ranking) y 🆕 zonas nuevas para explorar (donde casi no trabajas), con rotación diaria.
   const { mejores, explorar, hayMasMejores, hayMasExplorar } = useMemo(() => {
-    if (!mins) return { mejores: [], explorar: [], hayMasMejores: false, hayMasExplorar: false };
+    if (!mins || mins >= 45) return { mejores: [], explorar: [], hayMasMejores: false, hayMasExplorar: false };
     const n = verMasRec ? 6 : 3;
     const zk = (c) => [c.e.provincia, c.e.distrito, c.e.corregimiento].join("|");
     const trabajada = new Set();
@@ -8479,16 +8487,17 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
     contexto.clientesPorZona.forEach((cnt, k) => { if (cnt > 0) trabajada.add(k); });
     const hoy = fechaLocalISO();
     const azar = (id) => { let h = 7; const t = hoy + "|" + id; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 1000003; return h / 1000003; };
-    const ok = candidatos.filter((c) => c.min <= mins);
-    // Azar diario que además cambia con el tiempo elegido (hasta 20 puntos), y de los 3n mejores se sortean n.
-    const val = (c) => c.score + 15 * (c.min / mins) + 20 * azar("m" + mins + "|" + c.e.id);
+    const fr = FRANJAS_DESCUBRIR.find((f) => f.k === mins);
+    const ok = candidatos.filter((c) => c.min > fr.lo && c.min <= fr.hi);
+    // Azar diario que además cambia con la franja elegida (hasta 20 puntos), y de los 4n mejores se sortean n.
+    const val = (c) => c.score + 20 * azar("m" + mins + "|" + c.e.id);
     const pool = []; const porZ = new Map();
     for (const c of ok.slice().sort((a, b) => val(b) - val(a))) {
       const k = c.e.corregimiento;
       if ((porZ.get(k) || 0) >= 2) continue;
       porZ.set(k, (porZ.get(k) || 0) + 1);
       pool.push(c);
-      if (pool.length >= n * 3) break;
+      if (pool.length >= n * 4) break;
     }
     const m = pool.slice().sort((a, b) => azar("p" + mins + "|" + a.e.id) - azar("p" + mins + "|" + b.e.id)).slice(0, n).sort((a, b) => val(b) - val(a));
     const idsM = new Set(m.map((c) => c.e.id));
@@ -8517,6 +8526,45 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
     const motivoM = (c) => { const cl = contexto.clientesPorZona.get(zk(c)) || 0; return c.e.arpuAlto ? "⭐ ARPU alto" : c.e.hhpp >= 250 ? "⭐ Barrio grande" : "⭐ Buen potencial"; };
     return { mejores: m.map((c) => ({ ...c, etq: motivoM(c) })), explorar: x, hayMasMejores: hayM, hayMasExplorar: hayM };
   }, [candidatos, mins, verMasRec, contexto, visitas]);
+  // De 31 min en adelante se recomiendan corregimientos completos; sus barrios se ven al abrirlos.
+  const modoZona = !!mins && mins >= 45;
+  const [zonaAbierta, setZonaAbierta] = useState(null);
+  const recZonas = useMemo(() => {
+    if (!modoZona) return { mejores: [], explorar: [], hayMas: false };
+    const n = verMasRec ? 6 : 3;
+    const fr = FRANJAS_DESCUBRIR.find((f) => f.k === mins);
+    const zk = (c) => [c.e.provincia, c.e.distrito, c.e.corregimiento].join("|");
+    const trabajada = new Set();
+    (visitas || []).forEach((v) => trabajada.add([v.provincia, v.distrito, v.corregimiento].join("|")));
+    contexto.clientesPorZona.forEach((cnt, k) => { if (cnt > 0) trabajada.add(k); });
+    const hoy = fechaLocalISO();
+    const azar = (id) => { let h = 7; const t = hoy + "|" + id; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 1000003; return h / 1000003; };
+    const grupos = new Map();
+    candidatos.filter((c) => c.min > fr.lo && c.min <= fr.hi).forEach((c) => {
+      const k = zk(c);
+      let g = grupos.get(k);
+      if (!g) { g = { k, e0: c.e, min: c.min, barrios: [], casas: 0 }; grupos.set(k, g); }
+      g.barrios.push(c);
+      g.casas += c.e.hhpp || 0;
+    });
+    const zonas = [...grupos.values()].map((g) => {
+      const sc = g.barrios.map((b) => b.score).sort((a, b) => b - a).slice(0, 3);
+      return { ...g, barrios: g.barrios.slice().sort((a, b) => b.score - a.score), score: sc.reduce((a, b) => a + b, 0) / sc.length, clientes: contexto.clientesPorZona.get(g.k) || 0, nueva: !trabajada.has(g.k) };
+    });
+    const val = (z) => z.score + 20 * azar("m" + mins + "|" + z.k);
+    const pool = zonas.slice().sort((a, b) => val(b) - val(a)).slice(0, n * 4);
+    const m = pool.slice().sort((a, b) => azar("p" + mins + "|" + a.k) - azar("p" + mins + "|" + b.k)).slice(0, n).sort((a, b) => val(b) - val(a));
+    const idsM = new Set(m.map((z) => z.k));
+    const resto = zonas.filter((z) => !idsM.has(z.k));
+    const rank = (z) => z.score + 25 * azar(mins + "|" + z.k);
+    const x = resto.filter((z) => z.nueva).sort((a, b) => rank(b) - rank(a)).slice(0, n).map((z) => ({ ...z, etq: "🆕 Zona nueva para ti" }));
+    if (x.length < n) {
+      const usados = new Set(x.map((z) => z.k));
+      resto.filter((z) => !z.nueva && !usados.has(z.k)).sort((a, b) => a.clientes - b.clientes || b.score - a.score).slice(0, n - x.length).forEach((z) => x.push({ ...z, etq: "🌱 Solo " + z.clientes + (z.clientes === 1 ? " cliente tuyo" : " clientes tuyos") + " por aquí" }));
+    }
+    const motivo = (z) => (z.barrios.some((b) => b.e.arpuAlto) ? "⭐ Tiene barrios con ARPU alto" : z.casas >= 800 ? "⭐ Zona grande" : "⭐ Buen potencial");
+    return { mejores: m.map((z) => ({ ...z, etq: motivo(z) })), explorar: x, hayMas: zonas.length > m.length + x.length };
+  }, [candidatos, mins, modoZona, verMasRec, contexto, visitas]);
   const voy = (c) => onVisitas((prev) => [...prev, { id: "vis-" + uid(), barrioId: c.e.id, barrio: c.e.barrio, provincia: c.e.provincia, distrito: c.e.distrito, corregimiento: c.e.corregimiento, hhpp: c.e.hhpp, fecha: new Date().toISOString(), estado: "en curso", reporte: null }]);
   const quitarVisita = (id) => onVisitas((prev) => prev.filter((v) => v.id !== id));
   const agregarProspecto = (v, pr) => { (onProspectos || (() => {}))((prev) => [...prev, { id: "pro-" + uid(), visitaId: v.id, barrioId: v.barrioId, barrio: v.barrio, provincia: v.provincia, distrito: v.distrito, corregimiento: v.corregimiento, fecha: new Date().toISOString(), ...pr }]); setReportando(null); };
@@ -8532,6 +8580,25 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
   const chipBtn = (activo, texto, onClick, key) => (
     <button key={key || texto} type="button" onClick={onClick} className="rounded-full text-sm font-bold px-4" style={ { minHeight: 44, border: "2px solid #001E62", background: activo ? "#001E62" : "#fff", color: activo ? "#fff" : "#001E62" } }>{activo ? "✓ " : ""}{texto}</button>
   );
+  const tarjetaZona = (z, etiquetaAbrir) => {
+    const abre = zonaAbierta === z.k;
+    return (
+      <div key={z.k} className="rounded-xl border bg-white p-3" style={ { borderColor: abre ? "#0072CE" : "#DFE5EF" } }>
+        {z.etq && <div className="text-xs font-extrabold mb-1" style={ { color: "#0072CE" } }>{z.etq}</div>}
+        <div className="font-extrabold text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{tituloEs(limpiarZona(z.e0.corregimiento))}</div>
+        <div className="text-xs" style={ { color: "#5A6680" } }>{tituloEs(limpiarZona(z.e0.distrito))} · {tituloEs(z.e0.provincia)}</div>
+        <div className="text-xs font-bold mt-1" style={ { color: "#001E62" } }>🚗 ~{fmtMinutos(z.min)} · 🏠 {fmtNum(z.casas)} casas · {z.barrios.length} barrio{z.barrios.length === 1 ? "" : "s"}</div>
+        <button type="button" aria-expanded={abre} onClick={() => setZonaAbierta(abre ? null : z.k)} className="w-full rounded-lg font-bold text-sm mt-2" style={ { minHeight: 44, border: "2px solid #001E62", background: abre ? "#E3EDFA" : "#fff", color: "#001E62" } }>{abre ? "Ocultar barrios ▲" : "Ver sus barrios ▼"}</button>
+        {abre && z.barrios.map((b) => (
+          <div key={b.e.id} className="mt-2 pt-2" style={ { borderTop: "1px solid #EEF2F9" } }>
+            <div className="font-bold text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{b.e.barrio}</div>
+            <div className="text-xs" style={ { color: "#5A6680" } }>🏠 {fmtNum(b.e.hhpp)} casas · {etiquetaTamano(b.e.hhpp)}{b.e.arpuAlto ? " · ⭐ ARPU alto" : ""}</div>
+            <button type="button" onClick={() => voy(b)} className="w-full rounded-lg font-bold text-sm mt-1" style={ { minHeight: 44, border: "2px solid #001E62", background: "#fff", color: "#001E62" } }>{etiquetaAbrir}</button>
+          </div>
+        ))}
+      </div>
+    );
+  };
   const tarjetaBarrio = (c, accion, etiquetaAccion) => (
     <div key={c.e.id} className="rounded-xl border bg-white p-3" style={ { borderColor: "#DFE5EF" } }>
       {c.etq && <div className="text-xs font-extrabold mb-1" style={ { color: "#0072CE" } }>{c.etq}</div>}
@@ -8608,18 +8675,18 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
       )}
       <div className="rounded-xl border bg-white p-3 mb-3" style={ { borderColor: "#DFE5EF" } }>
         <div className="font-extrabold text-sm mb-2" style={ { color: "#001E62" } }>⏱️ ¿Cuánto quieres manejar?</div>
-        <div className="flex flex-wrap gap-2">{TIEMPOS_DESCUBRIR.map((m) => chipBtn(mins === m, m === 90 ? "1 h 30 min" : m === 60 ? "1 hora" : m + " min", () => { setMins(mins === m ? null : m); setVerMasRec(false); }, m))}</div>
+        <div className="flex flex-wrap gap-2">{FRANJAS_DESCUBRIR.map((f) => chipBtn(mins === f.k, f.t, () => { setMins(mins === f.k ? null : f.k); setVerMasRec(false); setZonaAbierta(null); }, f.k))}</div>
         <div className="text-xs mt-2" style={ { color: "#5A6680" } }>Desde {PUNTO_BASE.nombre}. Son tiempos aproximados, calibrados con Waze (Las Tablas, Ocú y Pedasí).</div>
       </div>
       {mins && (
         <div className="mb-3">
-          <div className="font-extrabold text-sm mb-1" style={ { color: "#001E62" } }>⭐ Los mejores (hasta {fmtMinutos(mins)})</div>
-          <div className="text-xs mb-2" style={ { color: "#5A6680" } }>Los barrios con más potencial que no has visitado.</div>
-          {mejores.length === 0 ? <div className="rounded-xl border bg-white p-3 text-sm text-center" style={ { borderColor: "#DFE5EF", color: "#5A6680" } }>No hay barrios nuevos en ese tiempo. Prueba con más minutos.</div> : <div className="flex flex-col gap-2">{mejores.map((c) => tarjetaBarrio(c, voy, "🚗 Voy para allá"))}</div>}
+          <div className="font-extrabold text-sm mb-1" style={ { color: "#001E62" } }>⭐ Los mejores ({(FRANJAS_DESCUBRIR.find((f) => f.k === mins) || {}).t})</div>
+          <div className="text-xs mb-2" style={ { color: "#5A6680" } }>{modoZona ? "Los corregimientos con más potencial. Ábrelos para ver sus barrios." : "Los barrios con más potencial que no has visitado."}</div>
+          {(modoZona ? recZonas.mejores : mejores).length === 0 ? <div className="rounded-xl border bg-white p-3 text-sm text-center" style={ { borderColor: "#DFE5EF", color: "#5A6680" } }>No hay barrios nuevos en ese tiempo. Prueba con otra franja.</div> : <div className="flex flex-col gap-2">{modoZona ? recZonas.mejores.map((z) => tarjetaZona(z, "🚗 Voy para allá")) : mejores.map((c) => tarjetaBarrio(c, voy, "🚗 Voy para allá"))}</div>}
           <div className="font-extrabold text-sm mt-4 mb-1" style={ { color: "#001E62" } }>🆕 Para explorar</div>
           <div className="text-xs mb-2" style={ { color: "#5A6680" } }>Zonas donde casi no has trabajado. Cambian cada día para sacarte de la rutina.</div>
-          {explorar.length === 0 ? <div className="rounded-xl border bg-white p-3 text-sm text-center" style={ { borderColor: "#DFE5EF", color: "#5A6680" } }>No hay zonas nuevas en ese tiempo. Prueba con más minutos.</div> : <div className="flex flex-col gap-2">{explorar.map((c) => tarjetaBarrio(c, voy, "🚗 Voy a explorar"))}</div>}
-          {hayMasMejores && !verMasRec && <button type="button" onClick={() => setVerMasRec(true)} className="w-full mt-2 rounded-xl border font-bold text-sm" style={ { minHeight: 44, borderColor: "#001E62", color: "#001E62", background: "#fff" } }>Ver más opciones</button>}
+          {(modoZona ? recZonas.explorar : explorar).length === 0 ? <div className="rounded-xl border bg-white p-3 text-sm text-center" style={ { borderColor: "#DFE5EF", color: "#5A6680" } }>No hay zonas nuevas en ese tiempo. Prueba con otra franja.</div> : <div className="flex flex-col gap-2">{modoZona ? recZonas.explorar.map((z) => tarjetaZona(z, "🚗 Voy a explorar")) : explorar.map((c) => tarjetaBarrio(c, voy, "🚗 Voy a explorar"))}</div>}
+          {(modoZona ? recZonas.hayMas : hayMasMejores) && !verMasRec && <button type="button" onClick={() => setVerMasRec(true)} className="w-full mt-2 rounded-xl border font-bold text-sm" style={ { minHeight: 44, borderColor: "#001E62", color: "#001E62", background: "#fff" } }>Ver más opciones</button>}
         </div>
       )}
       {hechas.length > 0 && (
