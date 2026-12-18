@@ -6085,6 +6085,7 @@ function App() {
           {seccionMensajes === "todos" && (
             <BloqueInstalacionHoy lista={instalacionesBus} onEnviarUno={enviarUno} onMarcar={(id) => { const cl = clientes.find((x) => x.id === id); if (cl && !instalacionPorAvisar(cl)) marcarPromoEnviada(id); else marcarInstalacionEnviada(id, true); }} onPosponer={posponerMensaje} modoResumen={seccionMensajes === "todos" && !searchAlertas.trim()} limite={seccionMensajes === "todos" && !searchAlertas.trim() ? 3 : lotesMsj.instalacion} onVerTodos={() => { setSeccionMensajes("instalacion"); window.scrollTo({ top: 0 }); } } onVerMas={() => setLotesMsj((p) => ({ ...p, instalacion: p.instalacion + 10 }))} />
           )}
+          {seccionMensajes === "cobros" && <BarraPlazoCobro periodoActual={periodoActualApp} metas={metas} onActualizarMeta={actualizarMeta} />}
           {["todos", "cobros"].includes(seccionMensajes) && (
           <AlertasTab
             onPosponer={posponerMensaje}
@@ -9330,6 +9331,49 @@ function AvanceRescate({ pcRef, pcHoy, tramo, ing, baseHoy, baseSim }) {
 // Anillos de progreso para la barra fija: uno por meta, con lo que falta al centro.
 // Clientes: cuántos faltan para el siguiente escalón. Ingresos: cuántos $ faltan para el acelerador.
 // Se pliega o se abre poco a poco (alto y opacidad), sin saltos.
+function BarraPlazoCobro({ periodoActual, metas, onActualizarMeta }) {
+  const [editando, setEditando] = useState(false);
+  const [diaTmp, setDiaTmp] = useState("");
+  const clave = [-1, -2].map((d) => { const m = metas && metas[sumarMesClave(periodoActual, d)]; return m && m.diaLimite ? m.diaLimite : ""; }).join(",");
+  const periodo = useMemo(() => {
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    const c = [-1, -2].map((d) => sumarMesClave(periodoActual, d)).map((p) => ({ p, limite: fechaLimitePrimeraFactura(p) })).filter((x) => x.limite && x.limite >= hoy).sort((a, b) => a.limite - b.limite)[0];
+    return c ? c.p : null;
+  }, [periodoActual, clave]);
+  if (!periodo) return null;
+  const lim = fechaLimitePrimeraFactura(periodo);
+  const h0 = new Date();
+  h0.setHours(0, 0, 0, 0);
+  const dias = Math.round((lim - h0) / 86400000);
+  const urg = dias <= 7;
+  const mesLim = sumarMesClave(periodo, 2);
+  const [yL, mL] = mesLim.split("-").map(Number);
+  const maxD = new Date(yL, mL, 0).getDate();
+  const dNum = Number(diaTmp);
+  const valido = Number.isInteger(dNum) && dNum >= 1 && dNum <= maxD;
+  const guardar = () => { if (!valido) return; onActualizarMeta(periodo, "diaLimite", dNum); setEditando(false); };
+  return (
+    <div className="mb-3">
+      <div className="flex items-center gap-1.5" style={ { background: urg ? "#FFF6E3" : "#EEF3FB", border: "1.5px solid " + (urg ? "#B45309" : "#001E62"), borderRadius: 12, padding: "4px 6px 4px 10px", color: urg ? "#B45309" : "#001E62", fontWeight: 700 } }>
+        <span className="text-xs flex-1" style={ { minWidth: 0 } }>{urg ? "⚠ " : "⏳ "}Plazo de {mesLabel(periodo).split(" ")[0].toLowerCase()}: {fmtFechaLarga(fechaLocalISO(lim))} · {dias <= 0 ? "vence hoy" : dias === 1 ? "queda 1 día" : "quedan " + dias + " días"}</span>
+        <button type="button" onClick={() => { setDiaTmp(String(diaLimitePrimeraFactura(periodo))); setEditando((v) => !v); }} aria-label="Cambiar el día límite de cobro" title="Cambiar el día límite" className="inline-flex items-center justify-center rounded-full shrink-0" style={ { width: 40, height: 40, background: "#E3EDFA", color: "#0072CE", border: 0, fontSize: 18 } }>✎</button>
+      </div>
+      {editando && (
+        <div className="rounded-xl mt-2 p-3" style={ { background: "#E3EDFA", border: "1px solid #AFC0DC" } }>
+          <div className="text-xs font-bold mb-2" style={ { color: "#001E62" } }>Ventas de {mesLabel(periodo).split(" ")[0].toLowerCase()} · cobrar hasta el día</div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <input type="number" inputMode="numeric" min="1" max={maxD} value={diaTmp} onChange={(e) => setDiaTmp(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") guardar(); }} aria-label="Día límite de cobro" className="rounded-lg text-center font-bold" style={ { width: 72, height: 44, border: "2px solid #001E62" } } />
+            <span className="text-sm font-semibold" style={ { color: "#001E62" } }>de {mesLabel(mesLim).split(" ")[0].toLowerCase()}</span>
+            <button type="button" onClick={guardar} disabled={!valido} className="rounded-lg text-sm font-bold px-4" style={ { height: 44, background: "#001E62", color: "#fff", border: 0, opacity: valido ? 1 : 0.4 } }>✓ Guardar</button>
+            <button type="button" onClick={() => setEditando(false)} className="rounded-lg text-sm font-bold px-3" style={ { height: 44, background: "transparent", color: "#5A6680", border: 0 } }>Cancelar</button>
+          </div>
+          {!valido && diaTmp !== "" && <div className="text-xs mt-1.5" style={ { color: "#B45309" } }>Escribe un día entre 1 y {maxD}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
 function Plegable({ abierto, children }) {
   return (
     <div aria-hidden={!abierto} style={ { display: "grid", gridTemplateRows: abierto ? "1fr" : "0fr", opacity: abierto ? 1 : 0, visibility: abierto ? "visible" : "hidden", transition: "grid-template-rows .25s ease, opacity .25s ease, visibility .25s" } }>
