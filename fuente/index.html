@@ -8019,6 +8019,7 @@ function BarraRanking({ items, max }) {
 }
 // Tarjeta "Zonas": ranking de ventas por barrio, corregimiento, distrito o provincia, con % que pagó la 1ra factura,
 // penetración, comparación con el período anterior, orden por casas libres y salto a la búsqueda de barrios.
+const MI_ZONA = ["HERRERA", "LOS SANTOS"];
 const NIVELES_ZONA = [["barrio", "Barrio"], ["corregimiento", "Corregimiento"], ["distrito", "Distrito"], ["provincia", "Provincia"]];
 function claveZona(e, nivel) {
   const cap = (x) => tituloEs(limpiarZona(String(x || "")));
@@ -8036,12 +8037,14 @@ function ZonasTarjeta({ clientes, clientesMovil, ajustes, onVerCliente, onAbrirZ
   const [nivel, setNivelS] = useState(() => leer("mf_zonas_nivel", "corregimiento", NIVELES_ZONA.map((x) => x[0])));
   const [periodo, setPeriodoS] = useState(() => leer("mf_zonas_periodo", "mes", ["mes", "30", "todo"]));
   const [orden, setOrdenS] = useState(() => leer("mf_zonas_orden", "ventas", ["ventas", "libres"]));
+  const [zona, setZonaS] = useState(() => leer("mf_zonas_zona", "mia", ["mia", "todo"]));
   const [verTodas, setVerTodas] = useState(false);
   const [abierta, setAbierta] = useState(null);
   const [verFuera, setVerFuera] = useState(false);
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const setNivel = (v) => { setNivelS(v); setVerTodas(false); setAbierta(null); guardar("mf_zonas_nivel", v); };
   const setPeriodo = (v) => { setPeriodoS(v); setAbierta(null); guardar("mf_zonas_periodo", v); };
+  const setZona = (v) => { setZonaS(v); setVerTodas(false); setAbierta(null); guardar("mf_zonas_zona", v); };
   const setOrden = (v) => { setOrdenS(v); setAbierta(null); guardar("mf_zonas_orden", v); };
   const { filas, fuera } = useMemo(() => {
     const hoyISO = fechaLocalISO(new Date());
@@ -8064,6 +8067,7 @@ function ZonasTarjeta({ clientes, clientesMovil, ajustes, onVerCliente, onAbrirZ
     const venc = (c) => (c.facturas && c.facturas[0] && c.facturas[0].vencimiento) || null;
     const m = new Map();
     entidades.forEach((e) => {
+      if (zona === "mia" && !MI_ZONA.includes(String(e.provincia || "").toUpperCase())) return;
       const g = claveZona(e, nivel);
       let o = m.get(g.k);
       if (!o) { o = { ...g, hhpp: 0, vendidos: 0, lista: [], previas: 0 }; m.set(g.k, o); }
@@ -8075,7 +8079,7 @@ function ZonasTarjeta({ clientes, clientesMovil, ajustes, onVerCliente, onAbrirZ
       const base = o.lista.filter((c) => c.f1_estado === "pagada" || (venc(c) && venc(c) < hoyISO));
       const pag = base.filter((c) => c.f1_estado === "pagada").length;
       return { ...o, ventas: o.lista.length, base: base.length, pag, pen: o.hhpp > 0 ? o.vendidos / o.hhpp : null, libres: Math.max(0, o.hhpp - o.vendidos) };
-    }).filter((o) => o.ventas > 0);
+    }).filter((o) => o.ventas > 0 || (zona === "mia" && orden === "libres" && o.hhpp > 0));
     f.sort(orden === "libres"
       ? (a, b) => b.libres - a.libres || b.ventas - a.ventas || String(a.nombre).localeCompare(String(b.nombre))
       : (a, b) => b.ventas - a.ventas || b.pag - a.pag || String(a.nombre).localeCompare(String(b.nombre)));
@@ -8086,24 +8090,25 @@ function ZonasTarjeta({ clientes, clientesMovil, ajustes, onVerCliente, onAbrirZ
       est.ambiguos.forEach(({ c, barrio }) => { if (ventaValida(c) && dentro(c)) fu.push({ c, motivo: "«" + barrio + "» coincide con varios" }); });
     }
     return { filas: f, fuera: fu };
-  }, [entidades, est, nivel, periodo, orden]);
+  }, [entidades, est, nivel, periodo, orden, zona]);
   const limite = nivel === "provincia" || verTodas ? filas.length : 5;
   const rotulo = periodo === "mes" ? "este mes" : periodo === "30" ? "últimos 30 días" : "en total";
   const vsTxt = periodo === "mes" ? "el mes anterior (hasta el mismo día)" : "los 30 días anteriores";
   const chip = (on, t, f, k) => <button key={k} type="button" aria-pressed={on} onClick={f} className="text-xs font-bold rounded-full px-2.5 shrink-0" style={ { minHeight: 34, border: "1.5px solid #001E62", color: on ? "#fff" : "#001E62", background: on ? "#001E62" : "#fff" } }>{t}</button>;
   return (
     <TarjetaA icono="📍" titulo="Zonas" sub={"Ventas por " + (NIVELES_ZONA.find((x) => x[0] === nivel) || ["", ""])[1].toLowerCase() + " · " + rotulo}>
+      <div className="flex flex-wrap gap-2 mb-2">{[["mia", "📍 Mi zona"], ["todo", "🌎 Todo el país"]].map(([k, t]) => chip(zona === k, t, () => setZona(k), k))}</div>
       <div className="flex flex-wrap gap-2 mb-2">{NIVELES_ZONA.map(([k, t]) => chip(nivel === k, t, () => setNivel(k), k))}</div>
       <div className="flex flex-wrap gap-2 mb-2">{[["mes", "Este mes"], ["30", "30 días"], ["todo", "Todo"]].map(([k, t]) => chip(periodo === k, t, () => setPeriodo(k), k))}</div>
       <div className="flex flex-wrap items-center gap-2 mb-3"><span className="text-xs font-bold" style={ { color: "#5A6680" } }>Ordenar por</span>{[["ventas", "Ventas"], ["libres", "Casas libres"]].map(([k, t]) => chip(orden === k, t, () => setOrden(k), k))}</div>
       {!datos ? <div className="text-sm" style={ { color: "#5A6680" } }>Cargando la lista de barrios…</div> : filas.length === 0 ? (
-        <div className="text-sm" style={ { color: "#5A6680" } }>Sin ventas {rotulo}.</div>
+        <div className="text-sm" style={ { color: "#5A6680" } }>Sin ventas {rotulo}{zona === "mia" ? " en tu zona" : ""}.</div>
       ) : (
         <div className="flex flex-col gap-2">
           {filas.slice(0, limite).map((o, i) => {
             const abre = abierta === o.k;
             const d = o.ventas - o.previas;
-            const delta = periodo === "todo" ? null : d > 0 ? "▲ +" + d : d < 0 ? "▼ −" + (-d) : "= igual";
+            const delta = periodo === "todo" || (o.ventas === 0 && o.previas === 0) ? null : d > 0 ? "▲ +" + d : d < 0 ? "▼ −" + (-d) : "= igual";
             const deltaAria = d > 0 ? "subió " + d : d < 0 ? "bajó " + (-d) : "igual";
             return (
               <div key={o.k} className="rounded-xl border bg-white" style={ { borderColor: abre ? "#0072CE" : "#DFE5EF" } }>
@@ -8112,7 +8117,7 @@ function ZonasTarjeta({ clientes, clientesMovil, ajustes, onVerCliente, onAbrirZ
                     <span className="min-w-0"><span className="block font-bold text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{i + 1}. {o.nombre}</span>{o.sub && <span className="block text-xs" style={ { color: "#5A6680" } }>{o.sub}</span>}</span>
                     <span className="shrink-0 text-right"><span className="block text-sm font-extrabold" style={ { color: "#001E62" } }>{o.ventas} venta{o.ventas === 1 ? "" : "s"}</span>{delta && <span className="block text-xs font-bold" style={ { color: "#5A6680" } } aria-label={deltaAria + " frente a " + vsTxt}>{delta}</span>}</span>
                   </span>
-                  <span className="block text-xs mt-1" style={ { color: "#5A6680" } }>💰 {o.base > 0 ? Math.round((o.pag / o.base) * 100) + "% pagó la 1ra factura (" + o.pag + " de " + o.base + ")" : "sin facturas vencidas aún"}{o.pen !== null ? " · 🏠 " + (o.pen > 0 && o.pen < 0.001 ? "<0.1%" : fmtPen(o.pen)) + " de las casas" : ""}{orden === "libres" && o.hhpp > 0 ? " · " + fmtNum(o.libres) + " casas libres" : ""}</span>
+                  <span className="block text-xs mt-1" style={ { color: "#5A6680" } }>{o.ventas === 0 ? "🌱 sin ventas aún" : <>💰 {o.base > 0 ? Math.round((o.pag / o.base) * 100) + "% pagó la 1ra factura (" + o.pag + " de " + o.base + ")" : "sin facturas vencidas aún"}{o.pen !== null ? " · 🏠 " + (o.pen > 0 && o.pen < 0.001 ? "<0.1%" : fmtPen(o.pen)) + " de las casas" : ""}{orden === "libres" && o.hhpp > 0 ? " · " + fmtNum(o.libres) + " casas libres" : ""}</>}{o.ventas === 0 ? " · 🏠 " + fmtNum(o.libres) + " casas libres" : ""}</span>
                 </button>
                 {abre && (
                   <div className="px-3 pb-2">
