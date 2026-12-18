@@ -8588,7 +8588,7 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
         <div className="font-extrabold text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{tituloEs(limpiarZona(z.e0.corregimiento))}</div>
         <div className="text-xs" style={ { color: "#5A6680" } }>{tituloEs(limpiarZona(z.e0.distrito))} · {tituloEs(z.e0.provincia)}</div>
         <div className="text-xs font-bold mt-1" style={ { color: "#001E62" } }>🚗 ~{fmtMinutos(z.min)} · 🏠 {fmtNum(z.casas)} casas · {z.barrios.length} barrio{z.barrios.length === 1 ? "" : "s"}</div>
-        <button type="button" aria-expanded={abre} onClick={() => setZonaAbierta(abre ? null : z.k)} className="w-full rounded-lg font-bold text-sm mt-2" style={ { minHeight: 44, border: "2px solid #001E62", background: abre ? "#E3EDFA" : "#fff", color: "#001E62" } }>{abre ? "Ocultar barrios ▲" : "Ver sus barrios ▼"}</button>
+        <button type="button" aria-expanded={abre} onClick={() => setZonaAbierta(abre ? null : z.k)} className="w-full font-bold text-sm mt-1" style={ { minHeight: 44, color: "#0B4A99", textDecoration: "underline", background: "transparent", textAlign: "left" } }>{abre ? "Ocultar barrios ▲" : "Ver sus barrios ▼"}</button>
         {abre && z.barrios.map((b) => (
           <div key={b.e.id} className="mt-2 pt-2" style={ { borderTop: "1px solid #EEF2F9" } }>
             <div className="font-bold text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{b.e.barrio}</div>
@@ -8604,7 +8604,7 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
       {c.etq && <div className="text-xs font-extrabold mb-1" style={ { color: "#0072CE" } }>{c.etq}</div>}
       <div className="font-extrabold text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{c.e.barrio}</div>
       <div className="text-xs" style={ { color: "#5A6680" } }>{limpiarZona(c.e.corregimiento)} · {limpiarZona(c.e.distrito)}</div>
-      <div className="text-xs font-bold mt-1" style={ { color: "#001E62" } }>🚗 ~{fmtMinutos(c.min)} · 🏠 {fmtNum(c.e.hhpp)} casas · {etiquetaTamano(c.e.hhpp)}{c.e.arpuAlto ? " · ⭐ ARPU alto" : ""}</div>
+      <div className="text-xs font-bold mt-1" style={ { color: "#001E62" } }>🚗 ~{fmtMinutos(c.min)} · 🏠 {fmtNum(c.e.hhpp)} casas{c.e.arpuAlto ? " · ⭐ ARPU alto" : ""}</div>
       <button type="button" onClick={() => accion(c)} className="w-full rounded-lg font-bold text-sm mt-2" style={ { minHeight: 44, border: "2px solid #001E62", background: "#fff", color: "#001E62" } }>{etiquetaAccion}</button>
     </div>
   );
@@ -8675,7 +8675,8 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
       )}
       <div className="rounded-xl border bg-white p-3 mb-3" style={ { borderColor: "#DFE5EF" } }>
         <div className="font-extrabold text-sm mb-2" style={ { color: "#001E62" } }>⏱️ ¿Cuánto quieres manejar?</div>
-        <div className="flex flex-wrap gap-2">{FRANJAS_DESCUBRIR.map((f) => chipBtn(mins === f.k, f.t, () => { setMins(mins === f.k ? null : f.k); setVerMasRec(false); setZonaAbierta(null); }, f.k))}</div>
+        <div role="group" aria-label="Tiempo de manejo" className="flex" style={ { border: "2px solid #001E62", borderRadius: 12, overflow: "hidden" } }>{FRANJAS_DESCUBRIR.map((f, i) => { const on = mins === f.k; return <button key={f.k} type="button" aria-pressed={on} aria-label={f.t} onClick={() => { setMins(on ? null : f.k); setVerMasRec(false); setZonaAbierta(null); }} className="flex-1 font-bold text-sm" style={ { minHeight: 44, borderLeft: i ? "1.5px solid #001E62" : "none", background: on ? "#001E62" : "#fff", color: on ? "#fff" : "#001E62", whiteSpace: "nowrap" } }>{on ? "✓ " : ""}{f.k === 90 ? "+60" : f.k}</button>; })}</div>
+        <div className="text-xs font-bold mt-1" style={ { color: "#001E62" } }>{mins ? "Elegido: " + FRANJAS_DESCUBRIR.find((f) => f.k === mins).t : "Toca un tiempo, en minutos"}</div>
         <div className="text-xs mt-2" style={ { color: "#5A6680" } }>Desde {PUNTO_BASE.nombre}. Son tiempos aproximados, calibrados con Waze (Las Tablas, Ocú y Pedasí).</div>
       </div>
       {mins && (
@@ -9156,12 +9157,8 @@ function BarriosPantalla({ clientes, clientesMovil, onVolver, onVerCliente, ajus
       {error && <div className="rounded-xl border bg-white p-4 text-sm" style={ { borderColor: "#DFE5EF", color: "#B45309" } }>⚠ No se pudo cargar la lista de barrios. Revisa tu conexión e inténtalo de nuevo.</div>}
       {datos && est && (
         <>
-          <div className="flex items-center gap-2 overflow-x-auto mb-2" style={ { scrollbarWidth: "none" } }>
-            {chip(vista === "descubrir", "🧭 Descubrir", () => elegirVista("descubrir"))}
-            {chip(vista === "prospectos", "👥 Prospectos", () => elegirVista("prospectos"))}
-            {chip(vista === "zonas", "📍 Zonas", () => elegirVista("zonas"))}
-            {chip(vista === "buscar", "🔎 Buscar", () => elegirVista("buscar"))}
-            {chip(vista === "stats", "📊 Estadísticas", () => elegirVista("stats"))}
+          <div role="tablist" className="flex mb-2" style={ { borderBottom: "1.5px solid #DFE5EF" } }>
+            {[["descubrir", "🧭 Descubrir"], ["prospectos", "👥 Prospectos"], ["zonas", "📍 Zonas"], ["buscar", "🔎 Buscar"], ["stats", "📊 Estad."]].map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={vista === k} onClick={() => elegirVista(k)} className="flex-1 font-bold" style={ { minHeight: 44, fontSize: 11, whiteSpace: "nowrap", padding: "0 2px", color: vista === k ? "#001E62" : "#5A6680", borderBottom: "3px solid " + (vista === k ? "#001E62" : "transparent"), background: "transparent" } }>{t}</button>)}
           </div>
           {vista !== "stats" && vista !== "descubrir" && vista !== "prospectos" && vista !== "zonas" && <select value={provSel} onChange={(e) => { setProvSel(e.target.value); setVerMas(30); }} className="w-full rounded-xl border outline-none px-3 mb-3" style={ { borderColor: "#DFE5EF", height: 44, background: "#fff" } } aria-label="Provincia">
             <option value="centrales">Herrera y Los Santos</option>
