@@ -8982,7 +8982,13 @@ function ProspectoBarrioForm({ onGuardar, onCancelar, inicial }) {
 function BarriosPantalla({ clientes, clientesMovil, onVolver, onVerCliente, ajustes, onAjustes, inicial, volverLabel, visitas, onVisitas, prospectos, onProspectos, vistaInicial }) {
   const { datos, error } = useBarrios(ajustes);
   const [formNuevo, setFormNuevo] = useState(inicial && inicial.sinCoincidencia ? { nombre: inicial.barrio } : null);
-  const [vista, setVista] = useState(inicial ? "buscar" : (vistaInicial || "descubrir"));
+  const [vista, setVista] = useState(() => {
+    if (inicial) return "buscar";
+    if (vistaInicial) return vistaInicial;
+    try { const g = localStorage.getItem("mf_barrios_vista"); if (["descubrir", "prospectos", "zonas", "buscar", "stats"].includes(g)) return g; } catch (e) {}
+    return "descubrir";
+  });
+  const elegirVista = (v) => { setVista(v); setVerMas(30); try { localStorage.setItem("mf_barrios_vista", v); } catch (e) {} };
   const [periodoStat, setPeriodoStat] = useState("30");
   const [statAbierto, setStatAbierto] = useState(null);
   const [statTodos, setStatTodos] = useState({});
@@ -9151,11 +9157,11 @@ function BarriosPantalla({ clientes, clientesMovil, onVolver, onVerCliente, ajus
       {datos && est && (
         <>
           <div className="flex items-center gap-2 overflow-x-auto mb-2" style={ { scrollbarWidth: "none" } }>
-            {chip(vista === "descubrir", "🧭 Descubrir", () => { setVista("descubrir"); setVerMas(30); })}
-            {chip(vista === "prospectos", "👥 Prospectos", () => { setVista("prospectos"); setVerMas(30); })}
-            {chip(vista === "zonas", "📍 Zonas", () => { setVista("zonas"); setVerMas(30); })}
-            {chip(vista === "stats", "📊 Estadísticas", () => { setVista("stats"); setVerMas(30); })}
-            {chip(vista === "buscar", "🔎 Buscar", () => { setVista("buscar"); setVerMas(30); })}
+            {chip(vista === "descubrir", "🧭 Descubrir", () => elegirVista("descubrir"))}
+            {chip(vista === "prospectos", "👥 Prospectos", () => elegirVista("prospectos"))}
+            {chip(vista === "zonas", "📍 Zonas", () => elegirVista("zonas"))}
+            {chip(vista === "buscar", "🔎 Buscar", () => elegirVista("buscar"))}
+            {chip(vista === "stats", "📊 Estadísticas", () => elegirVista("stats"))}
           </div>
           {vista !== "stats" && vista !== "descubrir" && vista !== "prospectos" && vista !== "zonas" && <select value={provSel} onChange={(e) => { setProvSel(e.target.value); setVerMas(30); }} className="w-full rounded-xl border outline-none px-3 mb-3" style={ { borderColor: "#DFE5EF", height: 44, background: "#fff" } } aria-label="Provincia">
             <option value="centrales">Herrera y Los Santos</option>
