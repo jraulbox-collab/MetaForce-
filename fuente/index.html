@@ -3369,6 +3369,8 @@ function App() {
   }, [precierre]);
   // Verificar órdenes (dentro de Precierre): lo pegado y el modo se guardan en este celular.
   const [verifOrdenes, setVerifOrdenes] = useState(leerVerifOrdenesGuardado);
+  const [verifPagos, setVerifPagos] = useState(leerVerifPagosGuardado);
+  useEffect(() => { try { localStorage.setItem(VERIF_PAGOS_KEY, JSON.stringify(verifPagos)); } catch (e) {} }, [verifPagos]);
   const verifMarca = useRef(null);
   useEffect(() => {
     try {
@@ -6146,6 +6148,13 @@ function App() {
             onAgregarMovil={irANuevoMovilDesdeOrden}
             onCambiarFechaMovil={cambiarFechaActivacionMovilDesdeOrden}
             onCorregirNombre={corregirNombreDesdeOrden}
+            verifPagos={verifPagos}
+            setVerifPagos={setVerifPagos}
+            onPedirPagadaHogar={(id) => pedirMarcarPagada(id, 1)}
+            onMarcarPagadaMovil={(id) => editarConvergencia(id, { f1_estado: "pagada", f1_pagadaEn: new Date().toISOString() })}
+            periodoActual={periodoActualApp}
+            metas={metas}
+            onActualizarMeta={actualizarMeta}
           />
         )}
         {tab === "historial" && (
@@ -19887,7 +19896,7 @@ function avisoRangoPrecierre(desde, hasta) {
   if (completo && h.getMonth() === d.getMonth() && h.getFullYear() === d.getFullYear()) return null;
   return "El rango no abarca un mes calendario completo (del 1 al 30 o 31).";
 }
-function PrecierreTab({ clientes, convergencias, estado, setEstado, onIrNuevo, onAbrirCliente, onAbrirMovil, verif, setVerif, onAgregarOrden, onCambiarFecha, onCorregirPlan, onAplicarDatosTigo, onAgregarMovil, onCambiarFechaMovil, onCorregirNombre }) {
+function PrecierreTab({ clientes, convergencias, estado, setEstado, onIrNuevo, onAbrirCliente, onAbrirMovil, verif, setVerif, onAgregarOrden, onCambiarFecha, onCorregirPlan, onAplicarDatosTigo, onAgregarMovil, onCambiarFechaMovil, onCorregirNombre, verifPagos, setVerifPagos, onPedirPagadaHogar, onMarcarPagadaMovil, periodoActual, metas, onActualizarMeta }) {
   const [editando, setEditando] = useState(!estado.aplicado);
   const resultado = useMemo(
     () => (estado.aplicado ? calcularPrecierre(clientes, estado.aplicado.texto, estado.aplicado.desde, estado.aplicado.hasta) : null),
@@ -19911,13 +19920,15 @@ function PrecierreTab({ clientes, convergencias, estado, setEstado, onIrNuevo, o
   }
 
   const modoOrdenes = verif && verif.modo === "ordenes";
+  const modoPagos = verif && verif.modo === "pagos";
   const botonModo = (activo) => ({
     flex: 1,
     height: 44,
     border: 0,
     borderRadius: 11,
     fontWeight: 700,
-    fontSize: 14,
+    fontSize: 13,
+    padding: "0 2px",
     background: activo ? "#001E62" : "transparent",
     color: activo ? "#FFFFFF" : "#5A6680",
   });
@@ -19927,7 +19938,7 @@ function PrecierreTab({ clientes, convergencias, estado, setEstado, onIrNuevo, o
       <div className="flex mb-4" style={ { padding: 3, background: "#E8EDF6", border: "1px solid #DFE5EF", borderRadius: 14 } }>
         <button
           onClick={() => setVerif((v) => ({ ...v, modo: "precierre" }))}
-          aria-pressed={!modoOrdenes}
+          aria-pressed={!modoOrdenes && !modoPagos}
           style={botonModo(!modoOrdenes)}
         >
           Precierre
@@ -19939,9 +19950,30 @@ function PrecierreTab({ clientes, convergencias, estado, setEstado, onIrNuevo, o
         >
           Verificar órdenes
         </button>
+        <button
+          onClick={() => setVerif((v) => ({ ...v, modo: "pagos" }))}
+          aria-pressed={modoPagos}
+          style={botonModo(modoPagos)}
+        >
+          Verificar pagos
+        </button>
       </div>
 
-      {modoOrdenes ? (
+      {modoPagos ? (
+        <VerificarPagos
+          clientes={clientes}
+          convergencias={convergencias}
+          verif={verifPagos}
+          setVerif={setVerifPagos}
+          onAbrirCliente={onAbrirCliente}
+          onAbrirMovil={onAbrirMovil}
+          onPedirPagadaHogar={onPedirPagadaHogar}
+          onMarcarPagadaMovil={onMarcarPagadaMovil}
+          periodoActual={periodoActual}
+          metas={metas}
+          onActualizarMeta={onActualizarMeta}
+        />
+      ) : modoOrdenes ? (
         <VerificarOrdenes
           clientes={clientes}
           verif={verif}
@@ -20397,7 +20429,7 @@ function leerVerifOrdenesGuardado() {
     const g = JSON.parse(raw);
     if (guardadoVencido(g)) return base;
     return {
-      modo: g.modo === "ordenes" ? "ordenes" : "precierre",
+      modo: g.modo === "ordenes" ? "ordenes" : g.modo === "pagos" ? "pagos" : "precierre",
       texto: typeof g.texto === "string" ? g.texto : "",
       aplicado: typeof g.aplicado === "string" ? g.aplicado : null,
       descartados: Array.isArray(g.descartados) ? g.descartados : [],
@@ -20790,6 +20822,257 @@ function textoDiasEnProceso(f) {
   if (d === 0) return "ingresada hoy";
   if (d === 1) return "1 día en proceso";
   return d + " días en proceso";
+}
+
+const VERIF_PAGOS_KEY = "antichurn_verif_pagos";
+function leerVerifPagosGuardado() {
+  const base = { texto: "", aplicado: null, vistos: [], reclamar: [], quitados: [], corte: "" };
+  try {
+    const raw = localStorage.getItem(VERIF_PAGOS_KEY);
+    if (!raw) return base;
+    const g = JSON.parse(raw);
+    return {
+      texto: typeof g.texto === "string" ? g.texto : "",
+      aplicado: typeof g.aplicado === "string" ? g.aplicado : null,
+      vistos: Array.isArray(g.vistos) ? g.vistos : [],
+      reclamar: Array.isArray(g.reclamar) ? g.reclamar : [],
+      quitados: Array.isArray(g.quitados) ? g.quitados : [],
+      corte: typeof g.corte === "string" ? g.corte : "",
+    };
+  } catch (e) {
+    return base;
+  }
+}
+
+// El archivo de pagadas y no pagadas de Tigo trae las fechas como DD/MM/AAAA.
+function fechaDMAaISO(s) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s || "").trim());
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
+}
+
+// Lee las filas del archivo: tipo (HOME o MOVIL), estado (PAGADA o NO PAGADA),
+// los números de identificación y la última fecha de la fila (instalación o activación).
+function leerPagosTigo(texto) {
+  const filas = [];
+  const vistas = new Set();
+  let ignoradas = 0;
+  let repetidas = 0;
+  String(texto || "").split(/\r?\n/).forEach((linea) => {
+    const t = linea.trim();
+    if (!t) return;
+    const mt = /\b(MOVIL|MÓVIL|HOME|HOGAR)\b/i.exec(t);
+    const me = /\b(NO\s+PAGADA|PAGADA)\b/i.exec(t);
+    if (!mt || !me) { ignoradas++; return; }
+    const tipo = /^M/i.test(mt[1]) ? "M" : "H";
+    const estado = /^NO/i.test(me[1]) ? "N" : "P";
+    const ids = t.slice(0, mt.index).match(/\d{7,}/g) || [];
+    if (!ids.length) { ignoradas++; return; }
+    const fechas = (t.match(/\b\d{1,2}\/\d{1,2}\/\d{4}\b/g) || []).map(fechaDMAaISO).filter(Boolean);
+    const cel = linea.split("\t");
+    const iNum = cel.findIndex((x) => /^\s*\d{7,}\s*$/.test(x));
+    const key = tipo + "|" + (tipo === "M" ? ids[ids.length - 1] : ids[0]);
+    if (vistas.has(key)) { repetidas++; return; }
+    vistas.add(key);
+    filas.push({ key, tipo, estado, ids, fecha: fechas.length ? fechas[fechas.length - 1] : "", vendedor: iNum > 0 ? cel[iNum - 1].trim() : "" });
+  });
+  return { filas, ignoradas, repetidas };
+}
+
+function compararPagos(clientes, convergencias, texto) {
+  const { filas, ignoradas, repetidas } = leerPagosTigo(texto);
+  const dig = (s) => String(s || "").replace(/\D/g, "");
+  const porHogar = new Map();
+  clientes.forEach((c) => {
+    [c.numeroSuscriptor, c.cuentaTigo].forEach((v) => { const d = dig(v); if (d.length >= 7 && !porHogar.has(d)) porHogar.set(d, c); });
+  });
+  const porTel = new Map();
+  (convergencias || []).forEach((m) => { const d = dig(m.telefono); if (d.length >= 7 && !porTel.has(d)) porTel.set(d, m); });
+  const g = { coinciden: [], tigoPagada: [], appPagada: [], sinPagar: [], noEstan: [] };
+  const usados = new Set();
+  filas.forEach((f) => {
+    let ref = null;
+    if (f.tipo === "H") { for (const i of f.ids) { if (porHogar.has(i)) { ref = porHogar.get(i); break; } } }
+    else { for (const i of [...f.ids].reverse()) { if (porTel.has(i)) { ref = porTel.get(i); break; } } }
+    const idTigo = f.tipo === "H" ? f.ids[0] : f.ids[f.ids.length - 1];
+    const item = { key: f.key, tipo: f.tipo, ref, estado: f.estado, id: ref ? (f.tipo === "H" ? (ref.numeroSuscriptor || idTigo) : (ref.telefono || idTigo)) : idTigo, fecha: ref ? (f.tipo === "H" ? ref.fechaInstalacion : fechaActivacionMovil(ref)) || f.fecha : f.fecha };
+    if (!ref) { g.noEstan.push(item); return; }
+    usados.add(ref.id);
+    const appPagada = ref.f1_estado === "pagada";
+    if (f.estado === "P") (appPagada ? g.coinciden : g.tigoPagada).push(item);
+    else (appPagada ? g.appPagada : g.sinPagar).push(item);
+  });
+  const cuenta = {};
+  filas.forEach((f) => { const p = periodoComision(f.fecha); if (p) cuenta[p] = (cuenta[p] || 0) + 1; });
+  const periodo = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0] || null;
+  const faltan = [];
+  if (periodo) {
+    clientes.forEach((c) => {
+      if (usados.has(c.id) || c.cancelado || c.penalizado || !c.fechaInstalacion) return;
+      if (periodoComision(c.fechaInstalacion) === periodo) faltan.push({ key: "F|H|" + c.id, tipo: "H", ref: c, id: c.numeroSuscriptor || c.cuentaTigo || "sin número", fecha: c.fechaInstalacion });
+    });
+    (convergencias || []).forEach((m) => {
+      if (usados.has(m.id)) return;
+      const fa = fechaActivacionMovil(m);
+      if (fa && periodoComision(fa) === periodo) faltan.push({ key: "F|M|" + m.id, tipo: "M", ref: m, id: m.telefono || "sin teléfono", fecha: fa });
+    });
+  }
+  const vend = filas.map((f) => f.vendedor).filter(Boolean);
+  return { total: filas.length, ignoradas, repetidas, periodo, vendedor: vend[0] || "", faltan, ...g };
+}
+
+function fechaConAnio(iso) {
+  if (!iso) return "—";
+  return `${fmtFechaLarga(iso)} de ${iso.slice(0, 4)}`;
+}
+
+function textoReclamoPagos(res, faltanSel, reclamadas, corte) {
+  const mesTxt = res.periodo ? mesLabel(res.periodo).split(" ")[0].toLowerCase() + " de " + res.periodo.slice(0, 4) : "";
+  const total = faltanSel.length + reclamadas.length;
+  const linea = (it, verbo) => `• ${it.tipo === "H" ? "Suscriptor" : "Teléfono"} ${it.id} · ${it.tipo === "H" ? "Hogar" : "Móvil"} · ${verbo} el ${fechaConAnio(it.fecha)}`;
+  let n = 0;
+  const partes = [];
+  partes.push(`Hola,\n\nRevisé el archivo de pagadas y no pagadas de ${mesTxt}${corte ? " (corte al " + fmtFechaLarga(corte) + ")" : ""} y encontré ${total} venta${total === 1 ? "" : "s"} para revisar. Las detallo abajo.`);
+  if (faltanSel.length) {
+    n++;
+    partes.push(`${n}) Instaladas en ${mesTxt.split(" de ")[0]} y que no aparecen en el archivo (${faltanSel.length})\n\n${faltanSel.map((it) => linea(it, it.tipo === "H" ? "instalada" : "activada")).join("\n")}\n\nSolicito que se incluyan en la comisión de ${mesTxt.split(" de ")[0]}.`);
+  }
+  if (reclamadas.length) {
+    n++;
+    partes.push(`${n}) Aparecen como NO pagadas, pero el cliente ya pagó (${reclamadas.length})\n\n${reclamadas.map((it) => linea(it, it.tipo === "H" ? "instalada" : "activada")).join("\n")}\n\nSolicito que se verifique el pago de estas ventas.`);
+  }
+  partes.push(`Quedo atento. Gracias.${res.vendedor ? "\n" + res.vendedor : ""}`);
+  return partes.join("\n\n");
+}
+
+function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirCliente, onAbrirMovil, onPedirPagadaHogar, onMarcarPagadaMovil, periodoActual, metas, onActualizarMeta }) {
+  const [editando, setEditando] = useState(!verif.aplicado);
+  const [verReclamo, setVerReclamo] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const [abiertoCoinciden, setAbiertoCoinciden] = useState(false);
+  const resultado = useMemo(() => (verif.aplicado ? compararPagos(clientes, convergencias || [], verif.aplicado) : null), [clientes, convergencias, verif.aplicado]);
+  const vistos = new Set(verif.vistos);
+  const reclamar = new Set(verif.reclamar);
+  const quitados = new Set(verif.quitados);
+  const alternar = (campo, key) => setVerif((v) => ({ ...v, [campo]: v[campo].includes(key) ? v[campo].filter((k) => k !== key) : [...v[campo], key] }));
+  const verificar = () => { setVerif((v) => ({ ...v, aplicado: v.texto })); setEditando(false); setVerReclamo(false); };
+  const limpiar = () => { setVerif((v) => ({ ...v, texto: "", aplicado: null, vistos: [], reclamar: [], quitados: [] })); setEditando(true); setVerReclamo(false); };
+  const estiloBoton = { color: "#001E62", border: "1px solid #DFE5EF", background: "#FFFFFF", height: 44, borderRadius: 12, fontSize: 13 };
+  const btn = (texto, onClick, fuerte, extra) => (
+    <button type="button" onClick={onClick} className="font-bold rounded-lg px-3" style={ { minHeight: 40, fontSize: 12, border: "1.5px solid #001E62", background: fuerte ? "#001E62" : "#fff", color: fuerte ? "#fff" : "#001E62", ...(extra || {}) } }>{texto}</button>
+  );
+  const nombreDe = (it) => (it.ref && it.ref.nombre) || "";
+  const fechaTxt = (it) => (it.tipo === "H" ? "Instalada el " : "Activada el ") + fechaConAnio(it.fecha);
+  const abrirFicha = (it) => { if (!it.ref) return; if (it.tipo === "H") onAbrirCliente(it.ref); else onAbrirMovil(it.ref.id); };
+  const marcarPagada = (it) => {
+    if (it.tipo === "H") onPedirPagadaHogar(it.ref.id);
+    else confirmarAccion(null, `¿Confirmas que ${nombreDe(it)} ya pagó su 1ra factura?`, () => onMarcarPagadaMovil(it.ref.id), { si: "Sí, marcar pagada" });
+  };
+  const fila = (it, extraMeta, botones) => (
+    <div key={it.key} className="py-2" style={ { borderTop: "1px solid #EEF2F9" } }>
+      <div className="font-bold text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{it.id} · {it.tipo === "H" ? "Hogar" : "Móvil"}{nombreDe(it) ? " · " + nombreDe(it) : ""}</div>
+      <div className="text-xs" style={ { color: "#5A6680" } }>{fechaTxt(it)}{extraMeta ? " · " + extraMeta : ""}</div>
+      <div className="flex flex-wrap gap-2 mt-1.5">{botones}</div>
+    </div>
+  );
+  const grupo = (titulo, sub, lista, render) => (lista.length === 0 ? null : (
+    <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
+      <div className="font-extrabold text-sm" style={ { color: "#001E62" } }>{titulo} ({lista.length})</div>
+      {sub && <div className="text-xs mb-1" style={ { color: "#5A6680" } }>{sub}</div>}
+      {lista.map(render)}
+    </div>
+  ));
+  const faltanSel = resultado ? resultado.faltan.filter((it) => !quitados.has(it.key)) : [];
+  const reclamadas = resultado ? resultado.appPagada.filter((it) => reclamar.has(it.key)) : [];
+  const nReclamo = faltanSel.length + reclamadas.length;
+  const textoReclamo = resultado && nReclamo > 0 ? textoReclamoPagos(resultado, faltanSel, reclamadas, verif.corte) : "";
+  const copiar = async () => { if (!textoReclamo) { setAviso("No hay ventas para reclamar."); return; } const ok = await copiarTextoPrecierre(textoReclamo); setAviso(ok ? "✓ Texto copiado" : "No se pudo copiar. Selecciona el texto y cópialo."); };
+  const abrirCorreo = () => {
+    if (!textoReclamo) { setAviso("No hay ventas para reclamar."); return; }
+    const asunto = `Revisión de comisión – ventas de ${mesLabel(resultado.periodo).split(" ")[0].toLowerCase()} de ${resultado.periodo.slice(0, 4)}${resultado.vendedor ? " – " + resultado.vendedor : ""}`;
+    window.location.href = "mailto:?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(textoReclamo);
+  };
+  const nCoinciden = resultado ? resultado.coinciden.length : 0;
+  const nRevisar = resultado ? resultado.faltan.length + resultado.tigoPagada.length + resultado.appPagada.length + resultado.sinPagar.length + resultado.noEstan.length : 0;
+
+  return (
+    <div>
+      <h1 className="text-xl font-extrabold mb-1">Verificar pagos</h1>
+      <p className="text-sm mb-3" style={ { color: "#5A6680" } }>
+        Pega el archivo de pagadas y no pagadas de Tigo. Se compara con lo que tienes marcado en cada cliente.
+      </p>
+      <BarraPlazoCobro periodoActual={periodoActual} metas={metas} onActualizarMeta={onActualizarMeta} />
+      {editando ? (
+        <div className="mb-4">
+          <div className="bg-white rounded-xl border p-4 flex flex-col gap-3 mb-3" style={ { borderColor: "#DFE5EF" } }>
+            <textarea value={verif.texto} onChange={(e) => { const v = e.target.value; setVerif((s) => ({ ...s, texto: v })); }} rows={8} placeholder="Pega aquí el archivo de pagadas y no pagadas…" className="w-full px-3 py-2 rounded-md border-2 outline-none font-mono" style={ { borderColor: "#DFE5EF", fontSize: 16, color: "#001E62" } } />
+            <p className="text-xs" style={ { color: "#5A6680" } }>{leerPagosTigo(verif.texto).filas.length} ventas leídas</p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <button onClick={verificar} disabled={!verif.texto.trim()} className="w-full font-bold text-white disabled:opacity-40" style={ { background: "#001E62", height: 52, borderRadius: 14, fontSize: 16 } }>Verificar pagos</button>
+            {verif.aplicado && <button onClick={() => setEditando(false)} className="w-full font-bold" style={ { color: "#5A6680", border: "1px solid #DFE5EF", height: 44, borderRadius: 12, background: "#FFFFFF", fontSize: 14 } }>Cancelar</button>}
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2 bg-white border mb-4" style={ { borderColor: "#DFE5EF", borderRadius: 18, padding: "6px 6px 6px 14px" } }>
+          <span className="min-w-0 truncate" style={ { color: "#5A6680", fontSize: 13 } }>{resultado ? resultado.total : 0} ventas leídas</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button onClick={() => setEditando(true)} className="font-bold px-4" style={ estiloBoton }>Editar</button>
+            <button onClick={limpiar} className="font-bold px-4" style={ { ...estiloBoton, color: "#B45309" } }>Limpiar</button>
+          </div>
+        </div>
+      )}
+      {!editando && resultado && resultado.total === 0 && (
+        <p className="text-sm font-bold rounded-xl p-4" style={ { border: "1px solid #F0D9AE", borderLeft: "5px solid #B45309", background: "#FFF3DC", color: "#B45309" } }>No encontré ventas en lo que pegaste. Copia las filas del archivo con todas las columnas.</p>
+      )}
+      {!editando && resultado && resultado.total > 0 && (
+        <div className="flex flex-col gap-3">
+          <div className="font-bold text-sm" style={ { color: "#001E62" } }>
+            {resultado.total} ventas revisadas · {nCoinciden} coinciden · {nRevisar} por revisar
+            {(resultado.ignoradas > 0 || resultado.repetidas > 0) && <span className="font-normal text-xs block" style={ { color: "#5A6680" } }>{[resultado.ignoradas > 0 ? resultado.ignoradas + " líneas no se pudieron leer" : null, resultado.repetidas > 0 ? resultado.repetidas + " repetidas se contaron una vez" : null].filter(Boolean).join(" · ")}</span>}
+          </div>
+          {grupo("🚨 Instaladas en " + (resultado.periodo ? mesLabel(resultado.periodo).split(" ")[0].toLowerCase() : "el mes") + " y que Tigo no incluyó", "Van incluidas en el reclamo.", resultado.faltan, (it) => fila(it, quitados.has(it.key) ? "fuera del reclamo" : "", [
+            btn("Abrir ficha", () => abrirFicha(it)),
+            btn(quitados.has(it.key) ? "Volver al reclamo" : "Quitar del reclamo", () => alternar("quitados", it.key)),
+          ]))}
+          {grupo("⚠ Tigo dice pagada y tu app no", null, resultado.tigoPagada, (it) => fila(it, "en tu app: sin pagar", [
+            btn("Marcar pagada", () => marcarPagada(it), true),
+            btn("Abrir ficha", () => abrirFicha(it)),
+          ]))}
+          {grupo("🔎 Tú la marcaste pagada y Tigo no la ve", "Márcalas conforme las verifiques en Tigo.", resultado.appPagada, (it) => fila(it, it.ref && it.ref.f1_pagadaEn ? "marcada pagada el " + fechaConAnio(fechaLocalISO(new Date(it.ref.f1_pagadaEn))) : "", [
+            btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)),
+            btn(reclamar.has(it.key) ? "✓ En el reclamo" : "Reclamar", () => alternar("reclamar", it.key), reclamar.has(it.key)),
+            btn("Abrir ficha", () => abrirFicha(it)),
+          ]))}
+          {grupo("🚨 Sin pagar en Tigo ni en tu app", "Hay que cobrarlas antes del plazo.", resultado.sinPagar, (it) => fila(it, "", [btn("Abrir ficha", () => abrirFicha(it))]))}
+          {grupo("❓ Están en Tigo y no en tu app", null, resultado.noEstan, (it) => (
+            <div key={it.key} className="py-2" style={ { borderTop: "1px solid #EEF2F9" } }>
+              <div className="font-bold text-sm" style={ { color: "#001E62" } }>{it.id} · {it.tipo === "H" ? "Hogar" : "Móvil"}</div>
+              <div className="text-xs" style={ { color: "#5A6680" } }>{it.fecha ? fechaTxt(it) + " · " : ""}{it.estado === "P" ? "Tigo: pagada" : "Tigo: no pagada"}</div>
+            </div>
+          ))}
+          <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
+            <button type="button" onClick={() => setAbiertoCoinciden((v) => !v)} aria-expanded={abiertoCoinciden} className="w-full text-left" style={ { minHeight: 40 } }>
+              <span className="font-extrabold text-sm" style={ { color: "#001E62" } }>✓ Coinciden ({nCoinciden})</span>
+              <span className="block text-xs" style={ { color: "#5A6680" } }>Tigo y tu app dicen lo mismo. {abiertoCoinciden ? "Toca para ocultar." : "Toca para ver."}</span>
+            </button>
+            {abiertoCoinciden && resultado.coinciden.map((it) => fila(it, "pagada", [btn("Abrir ficha", () => abrirFicha(it))]))}
+          </div>
+          <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
+            <label className="text-xs font-bold block mb-1" style={ { color: "#001E62" } }>Fecha de corte del archivo (opcional)</label>
+            <input type="date" value={verif.corte} onChange={(e) => { const v = e.target.value; setVerif((s) => ({ ...s, corte: v })); }} className="rounded-lg border-2 px-3" style={ { height: 44, borderColor: "#DFE5EF", fontSize: 16, color: "#001E62" } } />
+            <button type="button" onClick={() => { setVerReclamo(true); setAviso(""); }} className="w-full font-extrabold text-white mt-3" style={ { background: "#001E62", height: 52, borderRadius: 12, fontSize: 14 } }>Generar reclamo ({nReclamo})</button>
+            {verReclamo && (nReclamo > 0
+              ? <pre className="text-xs mt-3 p-3 rounded-lg" style={ { background: "#F3F6FB", color: "#001E62", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontFamily: "inherit", userSelect: "text" } }>{textoReclamo}</pre>
+              : <p className="text-xs mt-3" style={ { color: "#B45309" } }>No hay ventas para reclamar. Marca "Reclamar" en alguna de la lista, o revisa las instaladas que Tigo no incluyó.</p>)}
+            <button type="button" onClick={copiar} className="w-full font-bold mt-2" style={ { ...estiloBoton, height: 48 } }>Copiar texto</button>
+            <button type="button" onClick={abrirCorreo} className="w-full font-bold mt-2" style={ { ...estiloBoton, height: 48 } }>Abrir en mi correo</button>
+            {aviso && <p role="status" className="text-xs font-bold mt-2" style={ { color: "#001E62" } }>{aviso}</p>}
+            <p className="text-xs mt-2" style={ { color: "#5A6680" } }>El reclamo incluye las instaladas que Tigo no contó y las que marcaste como "Reclamar". Solo lleva suscriptor o teléfono.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function VerificarOrdenes({ clientes, convergencias, verif, setVerif, onAgregar, onAbrirCliente, onAbrirMovil, onCambiarFecha, onAgregarMovil, onCambiarFechaMovil, onCorregirNombre }) {
