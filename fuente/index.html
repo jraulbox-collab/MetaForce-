@@ -5912,8 +5912,8 @@ function App() {
             onProspectos={setProspectosBarrios}
             vistaInicial={barriosVista}
             inicial={barrioInicial}
-            volverLabel={barrioInicial ? "← Volver a la ficha" : "← Volver al Dashboard"}
-            onVolver={() => volverA(barrioInicial ? "detalle" : "dashboard")}
+            volverLabel={barrioInicial && !barrioInicial.deZona ? "← Volver a la ficha" : "← Volver al Dashboard"}
+            onVolver={() => volverA(barrioInicial && !barrioInicial.deZona ? "detalle" : "dashboard")}
             onVerCliente={(c) => { setOrigenDetalle("barrios"); setClienteDetalleId(c.id); navegarA("detalle"); }}
           />
         )}
@@ -8116,7 +8116,7 @@ function ZonasTarjeta({ clientes, clientesMovil, ajustes, onVerCliente, onAbrirZ
                 </button>
                 {abre && (
                   <div className="px-3 pb-2">
-                    {onAbrirZona && o.busca && <button type="button" onClick={() => onAbrirZona({ barrio: o.busca, provincia: o.prov })} className="w-full rounded-lg font-bold text-sm mb-1" style={ { minHeight: 40, border: "1.5px solid #001E62", color: "#001E62", background: "#fff" } }>🧭 Ver barrios de esta zona</button>}
+                    {onAbrirZona && o.busca && <button type="button" onClick={() => onAbrirZona({ barrio: o.busca, provincia: o.prov, deZona: true })} className="w-full rounded-lg font-bold text-sm mb-1" style={ { minHeight: 40, border: "1.5px solid #001E62", color: "#001E62", background: "#fff" } }>🧭 Ver barrios de esta zona</button>}
                     {o.lista.slice().sort((a, b) => (a.f1_estado === "pagada" ? 1 : 0) - (b.f1_estado === "pagada" ? 1 : 0)).map((c) => (
                       <button key={c.id} type="button" onClick={() => onVerCliente && onVerCliente(c)} className="flex items-center justify-between gap-2 w-full text-left py-2 text-sm" style={ { borderTop: "1px solid #EEF2F9", background: "transparent", color: "#0B4A99", minHeight: 40 } }>
                         <span className="min-w-0 truncate font-bold">{tituloEs(c.nombre)}</span>
