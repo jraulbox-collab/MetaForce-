@@ -8451,6 +8451,12 @@ function puntajeCandidatoBarrio(e, ctx) {
 
 function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos, clientesTodos, ajustes }) {
   const [mins, setMins] = useState(null);
+  const [ubic, setUbic] = useState(() => {
+    try { const g = JSON.parse(localStorage.getItem("mf_ubic") || "null"); if (g && g.dia === fechaLocalISO() && isFinite(g.lat) && isFinite(g.lon)) return g; } catch (e) {}
+    return null;
+  });
+  const [ubicEstado, setUbicEstado] = useState("");
+  const [ubicMsg, setUbicMsg] = useState("");
   const [reportando, setReportando] = useState(null);
   const [verMasRec, setVerMasRec] = useState(false);
   const [asignando, setAsignando] = useState(null);
@@ -8479,14 +8485,51 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
     hechas.forEach((v) => { const k = [v.provincia, v.distrito, v.corregimiento].join("|"); const d = visitasPorZona.get(k) || { ventas: 0, noVolver: 0 }; d.ventas += ((v.reporte && v.reporte.ventas) || 0) + ventasPosterioresVisita(v, entPorId.get(v.barrioId)); if (v.reporte && v.reporte.volver === "no") d.noVolver += 1; visitasPorZona.set(k, d); });
     return { clientesPorZona, visitasPorZona };
   }, [todos, hechas.length, entPorId]);
+  const pedirUbicacion = () => {
+    if (ubicEstado === "buscando") return;
+    const fallo = (m) => { setUbicEstado("error"); setUbicMsg(m); };
+    if (typeof navigator === "undefined" || !navigator.geolocation) { fallo("Este teléfono no deja saber la ubicación desde la app. Sigo contando desde tu oficina."); return; }
+    setUbicEstado("buscando");
+    setUbicMsg("");
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        const lat = p.coords.latitude;
+        const lon = p.coords.longitude;
+        if (kmEntrePuntos([lat, lon], [PUNTO_BASE.lat, PUNTO_BASE.lon]) > 250) { fallo("Estás muy lejos de Herrera y Los Santos. Sigo contando desde tu oficina."); return; }
+        const nueva = { lat, lon, dia: fechaLocalISO(), hora: new Date().toISOString() };
+        try { localStorage.setItem("mf_ubic", JSON.stringify(nueva)); } catch (e) {}
+        setUbic(nueva);
+        setUbicEstado("");
+        setMins(15);
+        setVerMasRec(false);
+        setZonaAbierta(null);
+      },
+      (err) => fallo(err && err.code === 1 ? "No pude saber dónde estás. Revisa que el permiso de ubicación esté activado para esta app. Mientras tanto sigo contando desde tu oficina." : "No pude saber dónde estás. Prueba de nuevo, mejor al aire libre. Mientras tanto sigo contando desde tu oficina."),
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
+    );
+  };
+  const volverOficina = () => {
+    try { localStorage.removeItem("mf_ubic"); } catch (e) {}
+    setUbic(null);
+    setUbicEstado("");
+    setUbicMsg("");
+    setVerMasRec(false);
+    setZonaAbierta(null);
+  };
   const candidatos = useMemo(() => {
-    const base = [PUNTO_BASE.lat, PUNTO_BASE.lon];
+    const base = ubic ? [ubic.lat, ubic.lon] : [PUNTO_BASE.lat, PUNTO_BASE.lon];
     return todos.filter((e) => PROV_VENDER.includes(e.provincia) && e.hhpp >= 40 && !(e.vendidos > 0) && !visitadosIds.has(e.id)).map((e) => {
       const pos = posZonaBarrio(e.provincia, e.distrito, e.corregimiento);
       if (!pos) return null;
       return { e, pos, min: minutosEntre(base, pos), score: puntajeCandidatoBarrio(e, contexto) };
     }).filter(Boolean);
-  }, [todos, visitadosIds, contexto]);
+  }, [todos, visitadosIds, contexto, ubic]);
+  // Si estás en un corregimiento (a 3 min o menos de su centro), sus barrios llevan "Estás aquí".
+  const zonaAqui = useMemo(() => {
+    if (!ubic || !candidatos.length) return null;
+    const m = candidatos.reduce((a, c) => (c.min < a.min ? c : a), candidatos[0]);
+    return m.min <= 3 ? [m.e.provincia, m.e.distrito, m.e.corregimiento].join("|") : null;
+  }, [ubic, candidatos]);
   // Dos listas: ⭐ los mejores (ranking) y 🆕 zonas nuevas para explorar (donde casi no trabajas), con rotación diaria.
   const { mejores, explorar, hayMasMejores, hayMasExplorar } = useMemo(() => {
     if (!mins || mins >= 45) return { mejores: [], explorar: [], hayMasMejores: false, hayMasExplorar: false };
@@ -8611,6 +8654,7 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
   };
   const tarjetaBarrio = (c, accion, etiquetaAccion) => (
     <div key={c.e.id} className="rounded-xl border bg-white p-3" style={ { borderColor: "#DFE5EF" } }>
+      {zonaAqui && [c.e.provincia, c.e.distrito, c.e.corregimiento].join("|") === zonaAqui && <div className="text-xs font-extrabold mb-1" style={ { color: "#001E62" } }>📍 Estás aquí (en este corregimiento)</div>}
       {c.etq && <div className="text-xs font-extrabold mb-1" style={ { color: "#0072CE" } }>{c.etq}</div>}
       <div className="font-extrabold text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{c.e.barrio}</div>
       <div className="text-xs" style={ { color: "#5A6680" } }>{limpiarZona(c.e.corregimiento)} · {limpiarZona(c.e.distrito)}</div>
@@ -8684,10 +8728,21 @@ function DescubrirBarrios({ todos, visitas, onVisitas, prospectos, onProspectos,
         </div>
       )}
       <div className="rounded-xl border bg-white p-3 mb-3" style={ { borderColor: "#DFE5EF" } }>
+        <div className="flex items-center gap-2 mb-2 rounded-xl" style={ { background: "#EEF3FB", border: "1.5px solid #001E62", padding: "6px 6px 6px 10px" } }>
+          <span className="flex-1 text-xs font-bold" style={ { color: "#001E62", minWidth: 0 } }>{ubic ? "📍 Contando desde donde estás · " + new Date(ubic.hora).toLocaleTimeString("es-PA", { hour: "numeric", minute: "2-digit" }) : "🏢 Contando desde " + PUNTO_BASE.nombre}</span>
+          {!ubic && <button type="button" onClick={pedirUbicacion} aria-busy={ubicEstado === "buscando"} className="font-bold rounded-lg px-3 shrink-0" style={ { minHeight: 40, fontSize: 12, background: "#001E62", color: "#fff", border: 0 } }>{ubicEstado === "buscando" ? "Buscando…" : "📍 Estoy aquí"}</button>}
+        </div>
+        {ubic && (
+          <div className="flex gap-2 mb-2">
+            <button type="button" onClick={pedirUbicacion} aria-busy={ubicEstado === "buscando"} className="font-bold rounded-lg px-3" style={ { minHeight: 40, fontSize: 12, border: "1.5px solid #001E62", background: "#fff", color: "#001E62" } }>{ubicEstado === "buscando" ? "Buscando…" : "↻ Actualizar"}</button>
+            <button type="button" onClick={volverOficina} className="font-bold rounded-lg px-3" style={ { minHeight: 40, fontSize: 12, border: "1.5px solid #001E62", background: "#fff", color: "#001E62" } }>🏢 Volver a mi oficina</button>
+          </div>
+        )}
+        {ubicEstado === "error" && <div role="alert" className="text-xs font-bold rounded-lg p-2 mb-2" style={ { border: "1px solid #F0D9AE", borderLeft: "5px solid #B45309", background: "#FFF3DC", color: "#B45309" } }>{ubicMsg}</div>}
         <div className="font-extrabold text-sm mb-2" style={ { color: "#001E62" } }>⏱️ ¿Cuánto quieres manejar?</div>
         <div role="group" aria-label="Tiempo de manejo" className="flex" style={ { border: "2px solid #001E62", borderRadius: 12, overflow: "hidden" } }>{FRANJAS_DESCUBRIR.map((f, i) => { const on = mins === f.k; return <button key={f.k} type="button" aria-pressed={on} aria-label={f.t} onClick={() => { setMins(on ? null : f.k); setVerMasRec(false); setZonaAbierta(null); }} className="flex-1 font-bold text-sm" style={ { minHeight: 44, borderLeft: i ? "1.5px solid #001E62" : "none", background: on ? "#001E62" : "#fff", color: on ? "#fff" : "#001E62", whiteSpace: "nowrap" } }>{on ? "✓ " : ""}{f.k === 90 ? "+60" : f.k}</button>; })}</div>
         <div className="text-xs font-bold mt-1" style={ { color: "#001E62" } }>{mins ? "Elegido: " + FRANJAS_DESCUBRIR.find((f) => f.k === mins).t : "Toca un tiempo, en minutos"}</div>
-        <div className="text-xs mt-2" style={ { color: "#5A6680" } }>Desde {PUNTO_BASE.nombre}. Son tiempos aproximados, calibrados con Waze (Las Tablas, Ocú y Pedasí).</div>
+        <div className="text-xs mt-2" style={ { color: "#5A6680" } }>Desde {ubic ? "donde estás" : PUNTO_BASE.nombre}. Son tiempos aproximados, calibrados con Waze (Las Tablas, Ocú y Pedasí).</div>
       </div>
       {mins && (
         <div className="mb-3">
