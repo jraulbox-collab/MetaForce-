@@ -20923,14 +20923,51 @@ function fechaDMAaISO(s) {
 
 // Lee las filas del archivo: tipo (HOME o MOVIL), estado (PAGADA o NO PAGADA),
 // los números de identificación y la última fecha de la fila (instalación o activación).
+// Formato nuevo de Tigo (dos archivos con encabezados, fechas mes/día/año): Hogar (SUSCRIPTOR, CUENTA) y Móvil (NUM_TELEFONO).
+function fechaMDAaISO(s) {
+  const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s || ""));
+  return m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : "";
+}
+const COLS_PAGOS_HOGAR = ["FECHA_CIERRE", "FUENTE", "ACTIVITY", "FL_CAMBIO_COD", "FL_CORTESIA", "FL_PENALIZADAS", "GRUPO_VENTAS", "CANAL", "VENDEDOR", "FECHA_CREACION", "FECHA_INSTALACION", "SUSCRIPTOR", "CUENTA", "ESTADO_ACTUAL", "ESTADO_PRIMERA_FACTURA"];
+const COLS_PAGOS_MOVIL = ["FECHA_CIERRE", "FECHA_CIERRE_ACTIVITY", "VENDEDOR", "CANAL_DIST", "GRUPO_VENTAS", "COD_CLIENTE", "NUM_TELEFONO", "ESTADO_MOVIL", "OPERACION", "FECHA_ACTIVACION", "ARPU_TEORICO", "ARPU_M1", "ARPU_M2", "ESTADO_PRIMERA_FACTURA"];
+
 function leerPagosTigo(texto) {
   const filas = [];
   const vistas = new Set();
   let ignoradas = 0;
   let repetidas = 0;
+  let cols = null;
+  const nuevaFila = (cel, c, tipo) => {
+    const g = (n) => (c[n] == null ? "" : String(cel[c[n]] || "").trim());
+    const est = /^NO\s+PAGADA/i.test(g("ESTADO_PRIMERA_FACTURA")) ? "N" : /^PAGADA/i.test(g("ESTADO_PRIMERA_FACTURA")) ? "P" : "";
+    const ids = (tipo === "H" ? [g("SUSCRIPTOR"), g("CUENTA")] : [g("NUM_TELEFONO")]).map((x) => x.replace(/\D/g, "")).filter((x) => x.length >= 7);
+    if (!est || !ids.length) { ignoradas++; return; }
+    const key = tipo + "|" + ids[0];
+    if (vistas.has(key)) { repetidas++; return; }
+    vistas.add(key);
+    filas.push({ key, tipo, estado: est, ids, fecha: fechaMDAaISO(g(tipo === "H" ? "FECHA_INSTALACION" : "FECHA_ACTIVACION")), vendedor: g("VENDEDOR") });
+  };
   String(texto || "").split(/\r?\n/).forEach((linea) => {
     const t = linea.trim();
     if (!t) return;
+    if (/\tESTADO_PRIMERA_FACTURA\t|\tESTADO_PRIMERA_FACTURA$/.test(t) && /^FECHA_CIERRE\t/.test(t)) {
+      const nombres = linea.split("\t").map((x) => x.trim());
+      const c = {};
+      nombres.forEach((n, i) => { if (!(n in c)) c[n] = i; });
+      cols = { c, tipo: "SUSCRIPTOR" in c ? "H" : "NUM_TELEFONO" in c ? "M" : null };
+      return;
+    }
+    const cel0 = linea.split("\t");
+    if (cols && cols.tipo && cel0.length >= 12 && /^\d{1,2}\/\d{1,2}\/\d{4}/.test(cel0[0].trim())) { nuevaFila(cel0, cols.c, cols.tipo); return; }
+    // Sin encabezado: se adivina por la forma de la fila (formato nuevo, columnas en su orden de siempre).
+    if (cel0.length >= 25 && /^\d{1,2}\/\d{1,2}\/\d{4}/.test(cel0[0].trim()) && /^\s*(NO\s+)?PAGADA\s*$/i.test(cel0[14] || "")) {
+      const c = {}; COLS_PAGOS_HOGAR.forEach((n, i) => { c[n] = i; });
+      nuevaFila(cel0, c, "H"); return;
+    }
+    if (cel0.length >= 14 && cel0.length <= 18 && /^\d{1,2}\/\d{1,2}\/\d{4}/.test(cel0[0].trim()) && /^\s*(NO\s+)?PAGADA\s*$/i.test(cel0[13] || "")) {
+      const c = {}; COLS_PAGOS_MOVIL.forEach((n, i) => { c[n] = i; });
+      nuevaFila(cel0, c, "M"); return;
+    }
     const mt = /\b(MOVIL|MÓVIL|HOME|HOGAR)\b/i.exec(t);
     const me = /\b(NO\s+PAGADA|PAGADA)\b/i.exec(t);
     if (!mt || !me) { ignoradas++; return; }
@@ -21075,7 +21112,7 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
       {editando ? (
         <div className="mb-4">
           <div className="bg-white rounded-xl border p-4 flex flex-col gap-3 mb-3" style={ { borderColor: "#DFE5EF" } }>
-            <textarea value={verif.texto} onChange={(e) => { const v = e.target.value; setVerif((s) => ({ ...s, texto: v })); }} rows={8} placeholder="Pega aquí el archivo de pagadas y no pagadas…" className="w-full px-3 py-2 rounded-md border-2 outline-none font-mono" style={ { borderColor: "#DFE5EF", fontSize: 16, color: "#001E62" } } />
+            <textarea value={verif.texto} onChange={(e) => { const v = e.target.value; setVerif((s) => ({ ...s, texto: v })); }} rows={8} placeholder="Pega aquí el archivo de pagadas y no pagadas (Hogar y Móvil, uno tras otro)…" className="w-full px-3 py-2 rounded-md border-2 outline-none font-mono" style={ { borderColor: "#DFE5EF", fontSize: 16, color: "#001E62" } } />
             <p className="text-xs" style={ { color: "#5A6680" } }>{leerPagosTigo(verif.texto).filas.length} ventas leídas</p>
           </div>
           <div className="flex flex-col gap-2">
