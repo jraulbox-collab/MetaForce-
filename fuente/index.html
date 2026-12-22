@@ -20930,8 +20930,8 @@ function fechaDMAaISO(s) {
 // los números de identificación y la última fecha de la fila (instalación o activación).
 // Formato nuevo de Tigo (dos archivos con encabezados, fechas mes/día/año): Hogar (SUSCRIPTOR, CUENTA) y Móvil (NUM_TELEFONO).
 function fechaMDAaISO(s) {
-  const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s || ""));
-  return m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : "";
+  const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})(?!\d)/.exec(String(s || ""));
+  return m ? `${m[3].length === 2 ? "20" + m[3] : m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : "";
 }
 const COLS_PAGOS_HOGAR = ["FECHA_CIERRE", "FUENTE", "ACTIVITY", "FL_CAMBIO_COD", "FL_CORTESIA", "FL_PENALIZADAS", "GRUPO_VENTAS", "CANAL", "VENDEDOR", "FECHA_CREACION", "FECHA_INSTALACION", "SUSCRIPTOR", "CUENTA", "ESTADO_ACTUAL", "ESTADO_PRIMERA_FACTURA", "CICLO", "TECNOLOGIA", "MOVIL", "ESTADO_MOVIL", "ARPU_HOME_TEORICO", "ARPU_M1", "ARPU_M2", "ARPU_MOVIL_TEORICO", "ARPU_MOVIL_M1", "ARPU_MOVIL_M2", "FECHA_CARGA"];
 const COLS_PAGOS_MOVIL = ["FECHA_CIERRE", "FECHA_CIERRE_ACTIVITY", "VENDEDOR", "CANAL_DIST", "GRUPO_VENTAS", "COD_CLIENTE", "NUM_TELEFONO", "ESTADO_MOVIL", "OPERACION", "FECHA_ACTIVACION", "ARPU_TEORICO", "ARPU_M1", "ARPU_M2", "ESTADO_PRIMERA_FACTURA", "FECHA_CARGA"];
@@ -20951,8 +20951,8 @@ function leerPagosTigo(texto) {
     const key = tipo + "|" + ids[0];
     if (vistas.has(key)) { repetidas++; return; }
     vistas.add(key);
-    const mc = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})/.exec(g("FECHA_CARGA"));
-    if (mc) { const iso = `${mc[3]}-${mc[1].padStart(2, "0")}-${mc[2].padStart(2, "0")}T${mc[4].padStart(2, "0")}:${mc[5]}:00-05:00`; if (iso > carga) carga = iso; }
+    const mc = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\s+(\d{1,2}):(\d{2})/.exec(g("FECHA_CARGA"));
+    if (mc) { const iso = `${mc[3].length === 2 ? "20" + mc[3] : mc[3]}-${mc[1].padStart(2, "0")}-${mc[2].padStart(2, "0")}T${mc[4].padStart(2, "0")}:${mc[5]}:00-05:00`; if (iso > carga) carga = iso; }
     filas.push({ key, tipo, estado: est, ids, fecha: fechaMDAaISO(g(tipo === "H" ? "FECHA_INSTALACION" : "FECHA_ACTIVACION")), vendedor: g("VENDEDOR"), nuevo: true });
   };
   String(texto || "").split(/\r?\n/).forEach((linea) => {
@@ -20966,13 +20966,13 @@ function leerPagosTigo(texto) {
       return;
     }
     const cel0 = linea.split("\t");
-    if (cols && cols.tipo && cel0.length >= 12 && /^\d{1,2}\/\d{1,2}\/\d{4}/.test(cel0[0].trim())) { nuevaFila(cel0, cols.c, cols.tipo); return; }
+    if (cols && cols.tipo && cel0.length >= Object.keys(cols.c).length - 3 && /^\d{1,2}\/\d{1,2}\/(\d{2}|\d{4})\s/.test(cel0[0].trim() + " ")) { nuevaFila(cel0, cols.c, cols.tipo); return; }
     // Sin encabezado: se adivina por la forma de la fila (formato nuevo, columnas en su orden de siempre).
-    if (cel0.length >= 25 && /^\d{1,2}\/\d{1,2}\/\d{4}/.test(cel0[0].trim()) && /^\s*(NO\s+)?PAGADA\s*$/i.test(cel0[14] || "")) {
+    if (cel0.length >= 25 && /^\d{1,2}\/\d{1,2}\/(\d{2}|\d{4})\s/.test(cel0[0].trim() + " ") && /^\s*(NO\s+)?PAGADA\s*$/i.test(cel0[14] || "")) {
       const c = {}; COLS_PAGOS_HOGAR.forEach((n, i) => { c[n] = i; });
       nuevaFila(cel0, c, "H"); return;
     }
-    if (cel0.length >= 14 && cel0.length <= 18 && /^\d{1,2}\/\d{1,2}\/\d{4}/.test(cel0[0].trim()) && /^\s*(NO\s+)?PAGADA\s*$/i.test(cel0[13] || "")) {
+    if (cel0.length >= 14 && cel0.length <= 18 && /^\d{1,2}\/\d{1,2}\/(\d{2}|\d{4})\s/.test(cel0[0].trim() + " ") && /^\s*(NO\s+)?PAGADA\s*$/i.test(cel0[13] || "")) {
       const c = {}; COLS_PAGOS_MOVIL.forEach((n, i) => { c[n] = i; });
       nuevaFila(cel0, c, "M"); return;
     }
@@ -21039,7 +21039,7 @@ function compararPagos(clientes, convergencias, texto) {
     });
   }
   const vend = filas.map((f) => f.vendedor).filter(Boolean);
-  return { total: filas.length, ignoradas, repetidas, periodo, cuenta, carga, cargaDia: carga ? carga.slice(0, 10) : "", tigoPagadas: filas.filter((f) => f.estado === "P").length, vendedor: vend[0] || "", faltan, ...g };
+  return { total: filas.length, ignoradas, repetidas, periodo, cuenta, carga, cargaDia: carga ? carga.slice(0, 10) : "", tigoPagadas: filas.filter((f) => f.estado === "P").length, porTipo: { H: { total: filas.filter((f) => f.tipo === "H").length, pagadas: filas.filter((f) => f.tipo === "H" && f.estado === "P").length }, M: { total: filas.filter((f) => f.tipo === "M").length, pagadas: filas.filter((f) => f.tipo === "M" && f.estado === "P").length } }, vendedor: vend[0] || "", faltan, ...g };
 }
 
 function periodoPrincipalPagos(filas) {
@@ -21228,7 +21228,9 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
         <div className="flex flex-col gap-3">
           <div className="font-bold text-sm" style={ { color: "#001E62" } }>
             {resultado.total} ventas revisadas · {nCoinciden} coinciden · {nRevisar} por revisar
-            <span className="font-normal text-xs block" style={ { color: "#5A6680" } }>Tigo te cuenta {resultado.tigoPagadas} de {resultado.total} como pagadas{appDespues.length > 0 ? " · " + appDespues.length + " en espera (las marcaste después del archivo)" : ""}{cargaTxt ? " · archivo cargado el " + cargaTxt : ""}</span>
+            <span className="font-bold text-xs block mt-1" style={ { color: "#001E62" } }>🏠 Hogar: {resultado.porTipo.H.total} en el archivo · {resultado.porTipo.H.pagadas} pagadas · {resultado.porTipo.H.total - resultado.porTipo.H.pagadas} sin pagar</span>
+            <span className="font-bold text-xs block" style={ { color: "#001E62" } }>📱 Móvil: {resultado.porTipo.M.total} en el archivo · {resultado.porTipo.M.pagadas} pagadas · {resultado.porTipo.M.total - resultado.porTipo.M.pagadas} sin pagar</span>
+            <span className="font-normal text-xs block" style={ { color: "#5A6680" } }>Total: Tigo te cuenta {resultado.tigoPagadas} de {resultado.total} como pagadas{appDespues.length > 0 ? " · " + appDespues.length + " en espera (las marcaste después del archivo)" : ""}{cargaTxt ? " · archivo cargado el " + cargaTxt : ""}</span>
             {(resultado.ignoradas > 0 || resultado.repetidas > 0) && <span className="font-normal text-xs block" style={ { color: "#5A6680" } }>{[resultado.ignoradas > 0 ? resultado.ignoradas + " líneas no se pudieron leer" : null, resultado.repetidas > 0 ? resultado.repetidas + " repetidas se contaron una vez" : null].filter(Boolean).join(" · ")}</span>}
           </div>
           {mesesMezclados && <p role="alert" className="text-sm font-bold rounded-xl p-3" style={ { border: "1px solid #F0D9AE", borderLeft: "5px solid #B45309", background: "#FFF3DC", color: "#B45309" } }>⚠ Este archivo mezcla ventas de varios meses: {mesesMezclados}. Revisa que pegaste el archivo correcto.</p>}
