@@ -6152,6 +6152,8 @@ function App() {
             setVerifPagos={setVerifPagos}
             onPedirPagadaHogar={(id) => pedirMarcarPagada(id, 1)}
             onMarcarPagadaMovil={(id) => editarConvergencia(id, { f1_estado: "pagada", f1_pagadaEn: new Date().toISOString() })}
+            onPedirDesmarcarHogar={(id) => pedirCambioFactura(id, 1, "")}
+            onDesmarcarMovil={(id) => editarConvergencia(id, { f1_estado: "", f1_pagadaEn: null })}
             periodoActual={periodoActualApp}
             metas={metas}
             onActualizarMeta={actualizarMeta}
@@ -19967,7 +19969,7 @@ function avisoRangoPrecierre(desde, hasta) {
   if (completo && h.getMonth() === d.getMonth() && h.getFullYear() === d.getFullYear()) return null;
   return "El rango no abarca un mes calendario completo (del 1 al 30 o 31).";
 }
-function PrecierreTab({ clientes, convergencias, estado, setEstado, onIrNuevo, onAbrirCliente, onAbrirMovil, verif, setVerif, onAgregarOrden, onCambiarFecha, onCorregirPlan, onAplicarDatosTigo, onAgregarMovil, onCambiarFechaMovil, onCorregirNombre, verifPagos, setVerifPagos, onPedirPagadaHogar, onMarcarPagadaMovil, periodoActual, metas, onActualizarMeta }) {
+function PrecierreTab({ clientes, convergencias, estado, setEstado, onIrNuevo, onAbrirCliente, onAbrirMovil, verif, setVerif, onAgregarOrden, onCambiarFecha, onCorregirPlan, onAplicarDatosTigo, onAgregarMovil, onCambiarFechaMovil, onCorregirNombre, verifPagos, setVerifPagos, onPedirPagadaHogar, onMarcarPagadaMovil, onPedirDesmarcarHogar, onDesmarcarMovil, periodoActual, metas, onActualizarMeta }) {
   const [editando, setEditando] = useState(!estado.aplicado);
   const resultado = useMemo(
     () => (estado.aplicado ? calcularPrecierre(clientes, estado.aplicado.texto, estado.aplicado.desde, estado.aplicado.hasta) : null),
@@ -20040,6 +20042,8 @@ function PrecierreTab({ clientes, convergencias, estado, setEstado, onIrNuevo, o
           onAbrirMovil={onAbrirMovil}
           onPedirPagadaHogar={onPedirPagadaHogar}
           onMarcarPagadaMovil={onMarcarPagadaMovil}
+          onPedirDesmarcarHogar={onPedirDesmarcarHogar}
+          onDesmarcarMovil={onDesmarcarMovil}
           periodoActual={periodoActual}
           metas={metas}
           onActualizarMeta={onActualizarMeta}
@@ -21090,7 +21094,7 @@ function textoReportePagos(res, secciones) {
   return partes.join("\n\n");
 }
 
-function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirCliente, onAbrirMovil, onPedirPagadaHogar, onMarcarPagadaMovil, periodoActual, metas, onActualizarMeta }) {
+function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirCliente, onAbrirMovil, onPedirPagadaHogar, onMarcarPagadaMovil, onPedirDesmarcarHogar, onDesmarcarMovil, periodoActual, metas, onActualizarMeta }) {
   const [editando, setEditando] = useState(!verif.aplicado);
   const [verReclamo, setVerReclamo] = useState(false);
   const [aviso, setAviso] = useState("");
@@ -21119,6 +21123,10 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
     if (it.tipo === "H") onPedirPagadaHogar(it.ref.id);
     else confirmarAccion(null, `¿Confirmas que ${nombreDe(it)} ya pagó su 1ra factura?`, () => onMarcarPagadaMovil(it.ref.id), { si: "Sí, marcar pagada" });
   };
+  const desmarcarPagada = (it) => {
+    if (it.tipo === "H") onPedirDesmarcarHogar(it.ref.id);
+    else confirmarAccion(null, `¿Desmarcar como pagada la 1ra factura de ${nombreDe(it)}?`, () => onDesmarcarMovil(it.ref.id), { si: "Sí, desmarcar" });
+  };
   const copiarNum = async (it) => {
     const d = String(it.id || "").replace(/\D/g, "");
     const ok = await copiarTextoPrecierre(d);
@@ -21127,6 +21135,9 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   };
   const enRep = (it, esFaltan) => (esFaltan ? !quitados.has(it.key) : reclamar.has(it.key));
   const btnRep = (it, esFaltan) => btn(enRep(it, esFaltan) ? "☑ En el reporte" : "☐ Al reporte", () => alternar(esFaltan ? "quitados" : "reclamar", it.key), enRep(it, esFaltan));
+  const siguenKeys = new Set(cambios && !cambios.otroMes ? cambios.siguen.map((f) => f.key) : []);
+  const cargaAntMs = cambios && !cambios.otroMes && cambios.cargaAnterior ? Date.parse(cambios.cargaAnterior) : NaN;
+  const persistente = (it) => { const t = it.ref && it.ref.f1_pagadaEn ? Date.parse(it.ref.f1_pagadaEn) : NaN; return siguenKeys.has(it.key) && isFinite(cargaAntMs) && isFinite(t) && t <= cargaAntMs; };
   const marcadaTxt = (it) => (it.ref && it.ref.f1_pagadaEn ? "marcada pagada el " + fmtFechaLarga(fechaLocalISO(new Date(it.ref.f1_pagadaEn))) : "");
   const fila = (it, estadoLinea, botones) => (
     <div key={it.key} className="py-2.5" style={ { borderTop: "1px solid #EEF2F9" } }>
@@ -21156,7 +21167,9 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   // Las que marcaste pagadas después de que Tigo cargó el archivo es normal que Tigo aún no las vea.
   const cargaMs = resultado && resultado.carga ? Date.parse(resultado.carga) : NaN;
   const marcadaDespues = (it) => { const t = it.ref && it.ref.f1_pagadaEn ? Date.parse(it.ref.f1_pagadaEn) : NaN; return isFinite(cargaMs) && isFinite(t) && t > cargaMs; };
-  const appAntes = resultado ? resultado.appPagada.filter((it) => !marcadaDespues(it)) : [];
+  const appAntesBase = resultado ? resultado.appPagada.filter((it) => !marcadaDespues(it)) : [];
+  const appAntes = [...appAntesBase].sort((a, b) => (persistente(b) ? 1 : 0) - (persistente(a) ? 1 : 0));
+  const nResueltas = cambios && !cambios.otroMes && resultado ? cambios.pasaron.filter((f) => resultado.coinciden.some((c) => c.key === f.key)).length : 0;
   const appDespues = resultado ? resultado.appPagada.filter(marcadaDespues) : [];
   const cargaTxt = resultado && resultado.carga ? fechaConAnio(resultado.cargaDia) + ", " + new Date(resultado.carga).toLocaleTimeString("es-PA", { hour: "numeric", minute: "2-digit", timeZone: "America/Panama" }) : "";
   const mesesMezclados = resultado && resultado.cuenta && Object.keys(resultado.cuenta).length > 1 ? Object.keys(resultado.cuenta).sort().map((k) => mesLabel(k).split(" ")[0].toLowerCase() + " (" + resultado.cuenta[k] + ")").join(" y ") : "";
@@ -21172,9 +21185,9 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
     { k: "faltan", ch: "🚨 No incluidas", titulo: "Instaladas en " + mesCorto + " y que Tigo no incluyó", sub: "Van incluidas en el reporte. Quita las que no quieras.", lista: resultado.faltan, render: (it) => fila(it, quitados.has(it.key) ? "fuera del reporte" : "", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it, true)]) },
     { k: "fechaDistinta", ch: "📅 Otro mes", titulo: "Tigo las cuenta en otro mes", sub: "La fecha del archivo cae en otro mes que la de tu app. Puede contar en otra comisión. Revísala con Tigo.", lista: resultado.fechaDistinta, render: (it) => fila(it, "archivo: " + fmtFechaLarga(it.fechaArchivo) + " · ⚠ cambia de mes", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
     { k: "tigoPagada", ch: "⚠ Tigo dice pagada", titulo: "Tigo dice pagada y tu app no", sub: "Márcalas pagadas si ya las verificaste.", lista: resultado.tigoPagada, render: (it) => fila(it, "en tu app: sin pagar", [btn("Marcar pagada", () => marcarPagada(it), true), btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
-    { k: "appAntes", ch: "🔎 Por revisar", titulo: "Tú la marcaste pagada y Tigo no la ve", sub: cargaTxt ? "Las marcaste antes de que Tigo cargara el archivo (" + cargaTxt + "). Revisa si de verdad pagaron." : "Márcalas conforme las verifiques en Tigo.", lista: appAntes, render: (it) => fila(it, marcadaTxt(it), [btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)), btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
+    { k: "appAntes", ch: "🔎 Por revisar", titulo: "Tú la marcaste pagada y Tigo no la ve", sub: cargaTxt ? "Las marcaste antes de que Tigo cargara el archivo (" + cargaTxt + "). Revisa si de verdad pagaron." : "Márcalas conforme las verifiques en Tigo.", lista: appAntes, render: (it) => fila(it, [marcadaTxt(it), persistente(it) ? "⚠ sigue sin verse pagada desde el archivo anterior" : ""].filter(Boolean).join(" · "), [btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)), btn("Desmarcar pagada", () => desmarcarPagada(it)), btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
     { k: "sinPagar", ch: "🚨 Sin pagar", titulo: "Sin pagar en Tigo ni en tu app", sub: "Hay que cobrarlas antes del plazo.", lista: resultado.sinPagar, render: (it) => fila(it, "", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
-    { k: "appDespues", ch: "🕒 En espera", titulo: "Las marcaste pagadas después del archivo", sub: "Es normal que Tigo aún no las vea. Se aclaran con el próximo archivo.", lista: appDespues, render: (it) => fila(it, marcadaTxt(it), [btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)), btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
+    { k: "appDespues", ch: "🕒 En espera", titulo: "Las marcaste pagadas después del archivo", sub: "Es normal que Tigo aún no las vea. Se aclaran con el próximo archivo.", lista: appDespues, render: (it) => fila(it, marcadaTxt(it), [btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)), btn("Desmarcar pagada", () => desmarcarPagada(it)), btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
     { k: "noEstan", ch: "❓ No en tu app", titulo: "Están en Tigo y no en tu app", sub: null, lista: resultado.noEstan, render: (it) => fila(it, it.estado === "P" ? "Tigo: pagada" : "Tigo: no pagada", [btnRep(it)]) },
     { k: "coinciden", ch: "✓ Coinciden", titulo: "Coinciden", sub: "Tigo y tu app dicen lo mismo.", lista: resultado.coinciden, render: (it) => fila(it, "pagada", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
   ].filter((d) => d.lista.length > 0) : [];
@@ -21224,7 +21237,7 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
             <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
               <button type="button" onClick={() => setVerCambios((v) => !v)} aria-expanded={verCambios} className="w-full text-left" style={ { minHeight: 40 } }>
                 <span className="font-extrabold text-sm" style={ { color: "#001E62" } }>🔄 Desde el archivo anterior</span>
-                <span className="block text-xs" style={ { color: "#5A6680" } }>✓ {cambios.pasaron.length} pasaron a pagadas · {cambios.siguen.length} siguen sin pagar{cambios.nuevas.length > 0 ? " · " + cambios.nuevas.length + " nuevas en el archivo" : ""}{cambios.retroceden.length > 0 ? " · ⚠ " + cambios.retroceden.length + " ya no salen pagadas" : ""}. {verCambios ? "Toca para ocultar." : "Toca para ver cuáles."}</span>
+                <span className="block text-xs" style={ { color: "#5A6680" } }>✓ {cambios.pasaron.length} pasaron a pagadas{nResueltas > 0 ? " (" + nResueltas + " ya coinciden con tu app)" : ""} · {cambios.siguen.length} siguen sin pagar{cambios.nuevas.length > 0 ? " · " + cambios.nuevas.length + " nuevas en el archivo" : ""}{cambios.retroceden.length > 0 ? " · ⚠ " + cambios.retroceden.length + " ya no salen pagadas" : ""}. {verCambios ? "Toca para ocultar." : "Toca para ver cuáles."}</span>
               </button>
               {verCambios && (
                 <div className="text-xs mt-2" style={ { color: "#001E62" } }>
