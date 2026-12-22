@@ -21106,6 +21106,7 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   const [copiado, setCopiado] = useState("");
   const [avisoNum, setAvisoNum] = useState("");
   const [buscar, setBuscar] = useState("");
+  const [yaCopiados, setYaCopiados] = useState([]);
   const vistos = new Set(verif.vistos);
   const reclamar = new Set(verif.reclamar);
   const quitados = new Set(verif.quitados);
@@ -21131,11 +21132,11 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   const copiarNum = async (it) => {
     const d = String(it.id || "").replace(/\D/g, "");
     const ok = await copiarTextoPrecierre(d);
-    if (ok) { setCopiado(it.key); setAvisoNum(""); setTimeout(() => setCopiado((c) => (c === it.key ? "" : c)), 1800); }
+    if (ok) { setCopiado(it.key); setYaCopiados((l) => (l.includes(it.key) ? l : l.concat(it.key))); setAvisoNum(""); setTimeout(() => setCopiado((c) => (c === it.key ? "" : c)), 1800); }
     else setAvisoNum("No se pudo copiar. Selecciona el número y cópialo.");
   };
   const enRep = (it, esFaltan) => (esFaltan ? !quitados.has(it.key) : reclamar.has(it.key));
-  const btnRep = (it, esFaltan) => btn(enRep(it, esFaltan) ? "☑ En el reporte" : "☐ Al reporte", () => alternar(esFaltan ? "quitados" : "reclamar", it.key), enRep(it, esFaltan));
+  const btnRep = (it, esFaltan) => btn(enRep(it, esFaltan) ? "☑ En el reporte" : "☐ Al reporte", () => alternar(esFaltan ? "quitados" : "reclamar", it.key), !enRep(it, esFaltan));
   const siguenKeys = new Set(cambios && !cambios.otroMes ? cambios.siguen.map((f) => f.key) : []);
   const cargaAntMs = cambios && !cambios.otroMes && cambios.cargaAnterior ? Date.parse(cambios.cargaAnterior) : NaN;
   const persistente = (it) => { const t = it.ref && it.ref.f1_pagadaEn ? Date.parse(it.ref.f1_pagadaEn) : NaN; return siguenKeys.has(it.key) && isFinite(cargaAntMs) && isFinite(t) && t <= cargaAntMs; };
@@ -21145,15 +21146,18 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
     const alertas = partes.filter((x) => x.startsWith("⚠"));
     const normales = [fechaTxt(it)].concat(partes.filter((x) => !x.startsWith("⚠")));
     return (
-      <div key={it.key} className="flex" style={ { borderTop: "1px solid #EEF2F9" } }>
-        <div style={ { width: 6, background: "#001E62", flexShrink: 0 } } aria-hidden="true" />
-        <div className="py-2.5 pl-3 min-w-0 flex-1">
+      <div key={it.key} className="flex" style={ { borderTop: "1.5px solid #DFE5EF" } }>
+        <div style={ { width: 6, background: alertas.length ? "#B45309" : "#001E62", flexShrink: 0 } } aria-hidden="true" />
+        <div className="py-3 pl-3 min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="font-extrabold" style={ { color: "#001E62", fontSize: 19, letterSpacing: 0.3 } }>{it.id}</span>
-            <span className="text-xs font-bold rounded px-1.5" style={ { color: "#001E62", border: "1px solid #AFC0DA" } }>{it.tipo === "H" ? "🏠 Hogar" : "📱 Móvil"}</span>
+            <span className="font-extrabold min-w-0" style={ { color: "#001E62", fontSize: 21, letterSpacing: 0.3, overflowWrap: "anywhere" } }>{it.id}</span>
             <button type="button" onClick={() => copiarNum(it)} aria-label={"Copiar número " + String(it.id || "").replace(/\D/g, "")} className="ml-auto font-bold rounded-lg px-3 shrink-0" style={ { minHeight: 40, fontSize: 12, border: "1.5px solid #001E62", background: copiado === it.key ? "#001E62" : "#fff", color: copiado === it.key ? "#fff" : "#001E62" } }>{copiado === it.key ? "✓ Copiado" : "📋 Copiar"}</button>
           </div>
-          <div className="text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{nombreDe(it) || "Sin nombre en tu app"}</div>
+          <div className="flex items-center gap-2 flex-wrap mt-0.5">
+            <span className="text-xs font-bold rounded px-1.5" style={ { color: "#001E62", border: "1px solid #AFC0DA" } }>{it.tipo === "H" ? "🏠 Hogar" : "📱 Móvil"}</span>
+            {yaCopiados.includes(it.key) && <span className="text-xs font-bold" style={ { color: "#001E62" } }>✓ copiado</span>}
+          </div>
+          <div className="text-sm mt-1" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{nombreDe(it) || "Sin nombre en tu app"}</div>
           <div className="text-xs" style={ { color: "#5A6680" } }>{normales.join(" · ")}</div>
           {alertas.map((x) => <div key={x} className="text-xs font-bold mt-1" style={ { color: "#B45309" } }>{x}</div>)}
           <div className="flex flex-wrap gap-2 mt-2">{botones}</div>
@@ -21272,10 +21276,10 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
             <div className="text-xs" style={ { color: "#5A6680" } }>{[appDespues.length > 0 ? appDespues.length + " en espera (las marcaste después del archivo)" : "", cargaTxt ? "archivo cargado el " + cargaTxt : ""].filter(Boolean).join(" · ")}</div>
             {(resultado.ignoradas > 0 || resultado.repetidas > 0) && <div className="text-xs" style={ { color: "#5A6680" } }>{[resultado.ignoradas > 0 ? resultado.ignoradas + " líneas no se pudieron leer" : null, resultado.repetidas > 0 ? resultado.repetidas + " repetidas se contaron una vez" : null].filter(Boolean).join(" · ")}</div>}
           </div>
-          <button type="button" onClick={() => { setVerReclamo(true); setAviso(""); setTimeout(() => { const el = document.getElementById("reporte-pagos"); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); }} className="w-full flex items-center gap-2 rounded-xl px-4 text-left" style={ { background: "#001E62", color: "#fff", minHeight: 52 } }>
+          <button type="button" aria-expanded={verReclamo} onClick={() => { const abrir = !verReclamo; setVerReclamo(abrir); setAviso(""); if (abrir) setTimeout(() => { const el = document.getElementById("reporte-pagos"); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80); }} className="w-full flex items-center gap-2 rounded-xl px-4 text-left" style={ { background: "#001E62", color: "#fff", minHeight: 52 } }>
             <span style={ { fontSize: 18 } } aria-hidden="true">📧</span>
             <span className="flex-1 font-extrabold text-sm">Reporte para correo</span>
-            <span className="font-bold text-xs rounded-lg px-3 py-1.5" style={ { background: "#fff", color: "#001E62" } }>{nReclamo} elegidas</span>
+            <span className="font-bold text-xs rounded-lg px-3 py-1.5" style={ { background: "#fff", color: "#001E62" } }>{nReclamo} elegidas {verReclamo ? "▲" : "▼"}</span>
           </button>
           <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
             <label htmlFor="buscar-pagos" className="text-xs font-bold block mb-1" style={ { color: "#001E62" } }>🔎 Buscar un número (suscriptor o teléfono)</label>
@@ -21313,28 +21317,28 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
             <>
               <div className="font-extrabold text-sm" style={ { color: "#001E62" } }>Qué revisar</div>
               <div role="group" aria-label="Grupos de ventas" className="grid gap-2" style={ { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }>
-                {defsGrupos.map((d) => { const on = grupoActivo.k === d.k; return <button key={d.k} type="button" aria-pressed={on} onClick={() => { setGrupoSel(d.k); setAvisoNum(""); }} className="font-bold rounded-xl px-3 flex items-center justify-between gap-2 text-left" style={ { minHeight: 48, fontSize: 13, border: "1.5px solid #001E62", background: on ? "#001E62" : "#fff", color: on ? "#fff" : "#001E62" } }><span>{on ? "✓ " : ""}{d.ch}</span><span style={ { fontSize: 17 } }>{d.lista.length}</span></button>; })}
+                {defsGrupos.map((d) => { const on = grupoActivo.k === d.k; return <button key={d.k} type="button" aria-pressed={on} onClick={() => { setGrupoSel(d.k); setAvisoNum(""); }} className="font-bold rounded-xl px-3 flex items-center justify-between gap-2 text-left" style={ { minHeight: 48, fontSize: 13, border: "1.5px " + (d.lista.length || on ? "solid" : "dashed") + " #001E62", opacity: d.lista.length || on ? 1 : 0.55, background: on ? "#001E62" : "#fff", color: on ? "#fff" : "#001E62" } }><span>{on ? "✓ " : ""}{d.ch}</span><span style={ { fontSize: 17 } }>{d.lista.length}</span></button>; })}
               </div>
               <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
                 <div className="font-extrabold text-sm" style={ { color: "#001E62" } }>{grupoActivo.titulo} ({grupoActivo.lista.length})</div>
-                {grupoActivo.sub && <div className="text-xs mb-1" style={ { color: "#5A6680" } }>{grupoActivo.sub}</div>}
+                {grupoActivo.sub && <div className="text-xs mb-2 rounded-lg px-3 py-2" style={ { color: "#001E62", background: "#F3F6FB", border: "1px solid #DFE5EF" } }>ℹ {grupoActivo.sub}</div>}
+                {grupoActivo.lista.length === 0 && <p className="text-sm font-bold py-2" style={ { color: "#5A6680" } }>✓ Nada que revisar aquí.</p>}
                 {grupoActivo.lista.length > 1 && <button type="button" onClick={() => alternarTodas(grupoActivo)} className="font-bold rounded-lg px-3 mb-2" style={ { minHeight: 40, fontSize: 12, border: "1.5px solid #001E62", background: todasEnRep(grupoActivo) ? "#001E62" : "#fff", color: todasEnRep(grupoActivo) ? "#fff" : "#001E62" } }>{todasEnRep(grupoActivo) ? "☐ Quitar todas del reporte" : "☑ Todas al reporte"}</button>}
                 {grupoActivo.lista.map(grupoActivo.render)}
                 {avisoNum && <p role="status" className="text-xs font-bold mt-2" style={ { color: "#B45309" } }>{avisoNum}</p>}
               </div>
             </>
           )}
-          <div id="reporte-pagos" className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
-            <div className="font-extrabold text-sm mb-1" style={ { color: "#001E62" } }>📧 Reporte para correo</div>
-            <button type="button" onClick={() => { setVerReclamo(true); setAviso(""); }} className="w-full font-extrabold text-white" style={ { background: "#001E62", height: 52, borderRadius: 12, fontSize: 14 } }>Generar reporte ({nReclamo})</button>
-            {verReclamo && (nReclamo > 0
+          {verReclamo && (<div id="reporte-pagos" className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
+            <div className="font-extrabold text-sm mb-1" style={ { color: "#001E62" } }>📧 Reporte para correo ({nReclamo})</div>
+            {(nReclamo > 0
               ? <pre className="text-xs mt-3 p-3 rounded-lg" style={ { background: "#F3F6FB", color: "#001E62", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontFamily: "inherit", userSelect: "text" } }>{textoReclamo}</pre>
               : <p className="text-xs mt-3" style={ { color: "#B45309" } }>No hay ventas en el reporte. Toca "☐ Al reporte" en las ventas que quieras incluir.</p>)}
             <button type="button" onClick={copiar} className="w-full font-bold mt-2" style={ { ...estiloBoton, height: 48 } }>Copiar texto</button>
             <button type="button" onClick={abrirCorreo} className="w-full font-bold mt-2" style={ { ...estiloBoton, height: 48 } }>Abrir en mi correo</button>
             {aviso && <p role="status" className="text-xs font-bold mt-2" style={ { color: "#001E62" } }>{aviso}</p>}
             <p className="text-xs mt-2" style={ { color: "#5A6680" } }>El reporte lleva las ventas con "☑ En el reporte": solo el tipo, el número y la fecha, agrupadas por motivo. Sin saludo ni firma.</p>
-          </div>
+          </div>)}
         </div>
       )}
     </div>
