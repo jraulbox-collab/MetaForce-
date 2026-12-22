@@ -20897,7 +20897,7 @@ function textoDiasEnProceso(f) {
 
 const VERIF_PAGOS_KEY = "antichurn_verif_pagos";
 function leerVerifPagosGuardado() {
-  const base = { texto: "", aplicado: null, vistos: [], reclamar: [], quitados: [], corte: "" };
+  const base = { texto: "", aplicado: null, anterior: null, vistos: [], reclamar: [], quitados: [], corte: "" };
   try {
     const raw = localStorage.getItem(VERIF_PAGOS_KEY);
     if (!raw) return base;
@@ -20905,6 +20905,7 @@ function leerVerifPagosGuardado() {
     return {
       texto: typeof g.texto === "string" ? g.texto : "",
       aplicado: typeof g.aplicado === "string" ? g.aplicado : null,
+      anterior: typeof g.anterior === "string" ? g.anterior : null,
       vistos: Array.isArray(g.vistos) ? g.vistos : [],
       reclamar: Array.isArray(g.reclamar) ? g.reclamar : [],
       quitados: Array.isArray(g.quitados) ? g.quitados : [],
@@ -20928,8 +20929,8 @@ function fechaMDAaISO(s) {
   const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s || ""));
   return m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : "";
 }
-const COLS_PAGOS_HOGAR = ["FECHA_CIERRE", "FUENTE", "ACTIVITY", "FL_CAMBIO_COD", "FL_CORTESIA", "FL_PENALIZADAS", "GRUPO_VENTAS", "CANAL", "VENDEDOR", "FECHA_CREACION", "FECHA_INSTALACION", "SUSCRIPTOR", "CUENTA", "ESTADO_ACTUAL", "ESTADO_PRIMERA_FACTURA"];
-const COLS_PAGOS_MOVIL = ["FECHA_CIERRE", "FECHA_CIERRE_ACTIVITY", "VENDEDOR", "CANAL_DIST", "GRUPO_VENTAS", "COD_CLIENTE", "NUM_TELEFONO", "ESTADO_MOVIL", "OPERACION", "FECHA_ACTIVACION", "ARPU_TEORICO", "ARPU_M1", "ARPU_M2", "ESTADO_PRIMERA_FACTURA"];
+const COLS_PAGOS_HOGAR = ["FECHA_CIERRE", "FUENTE", "ACTIVITY", "FL_CAMBIO_COD", "FL_CORTESIA", "FL_PENALIZADAS", "GRUPO_VENTAS", "CANAL", "VENDEDOR", "FECHA_CREACION", "FECHA_INSTALACION", "SUSCRIPTOR", "CUENTA", "ESTADO_ACTUAL", "ESTADO_PRIMERA_FACTURA", "CICLO", "TECNOLOGIA", "MOVIL", "ESTADO_MOVIL", "ARPU_HOME_TEORICO", "ARPU_M1", "ARPU_M2", "ARPU_MOVIL_TEORICO", "ARPU_MOVIL_M1", "ARPU_MOVIL_M2", "FECHA_CARGA"];
+const COLS_PAGOS_MOVIL = ["FECHA_CIERRE", "FECHA_CIERRE_ACTIVITY", "VENDEDOR", "CANAL_DIST", "GRUPO_VENTAS", "COD_CLIENTE", "NUM_TELEFONO", "ESTADO_MOVIL", "OPERACION", "FECHA_ACTIVACION", "ARPU_TEORICO", "ARPU_M1", "ARPU_M2", "ESTADO_PRIMERA_FACTURA", "FECHA_CARGA"];
 
 function leerPagosTigo(texto) {
   const filas = [];
@@ -20937,6 +20938,7 @@ function leerPagosTigo(texto) {
   let ignoradas = 0;
   let repetidas = 0;
   let cols = null;
+  let carga = "";
   const nuevaFila = (cel, c, tipo) => {
     const g = (n) => (c[n] == null ? "" : String(cel[c[n]] || "").trim());
     const est = /^NO\s+PAGADA/i.test(g("ESTADO_PRIMERA_FACTURA")) ? "N" : /^PAGADA/i.test(g("ESTADO_PRIMERA_FACTURA")) ? "P" : "";
@@ -20945,6 +20947,8 @@ function leerPagosTigo(texto) {
     const key = tipo + "|" + ids[0];
     if (vistas.has(key)) { repetidas++; return; }
     vistas.add(key);
+    const mc = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})/.exec(g("FECHA_CARGA"));
+    if (mc) { const iso = `${mc[3]}-${mc[1].padStart(2, "0")}-${mc[2].padStart(2, "0")}T${mc[4].padStart(2, "0")}:${mc[5]}:00-05:00`; if (iso > carga) carga = iso; }
     filas.push({ key, tipo, estado: est, ids, fecha: fechaMDAaISO(g(tipo === "H" ? "FECHA_INSTALACION" : "FECHA_ACTIVACION")), vendedor: g("VENDEDOR") });
   };
   String(texto || "").split(/\r?\n/).forEach((linea) => {
@@ -20983,11 +20987,11 @@ function leerPagosTigo(texto) {
     vistas.add(key);
     filas.push({ key, tipo, estado, ids, fecha: fechas.length ? fechas[fechas.length - 1] : "", vendedor: iNum > 0 ? cel[iNum - 1].trim() : "" });
   });
-  return { filas, ignoradas, repetidas };
+  return { filas, ignoradas, repetidas, carga };
 }
 
 function compararPagos(clientes, convergencias, texto) {
-  const { filas, ignoradas, repetidas } = leerPagosTigo(texto);
+  const { filas, ignoradas, repetidas, carga } = leerPagosTigo(texto);
   const dig = (s) => String(s || "").replace(/\D/g, "");
   const porHogar = new Map();
   clientes.forEach((c) => {
@@ -21025,7 +21029,39 @@ function compararPagos(clientes, convergencias, texto) {
     });
   }
   const vend = filas.map((f) => f.vendedor).filter(Boolean);
-  return { total: filas.length, ignoradas, repetidas, periodo, vendedor: vend[0] || "", faltan, ...g };
+  return { total: filas.length, ignoradas, repetidas, periodo, cuenta, carga, cargaDia: carga ? carga.slice(0, 10) : "", tigoPagadas: filas.filter((f) => f.estado === "P").length, vendedor: vend[0] || "", faltan, ...g };
+}
+
+function periodoPrincipalPagos(filas) {
+  const c = {};
+  filas.forEach((f) => { const p = periodoComision(f.fecha); if (p) c[p] = (c[p] || 0) + 1; });
+  return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || null;
+}
+
+// Qué cambió entre el archivo anterior y el nuevo (mismas ventas, comparadas por su número).
+function compararArchivosPagos(textoAnterior, textoNuevo) {
+  const A = leerPagosTigo(textoAnterior);
+  const N = leerPagosTigo(textoNuevo);
+  const pa = periodoPrincipalPagos(A.filas);
+  const pn = periodoPrincipalPagos(N.filas);
+  if (!A.filas.length || !N.filas.length) return null;
+  if (pa !== pn) return { otroMes: true, periodoAnterior: pa, periodoNuevo: pn };
+  const buscar = (f) => A.filas.find((a) => a.tipo === f.tipo && a.ids.some((i) => f.ids.includes(i)));
+  const pasaron = [];
+  const retroceden = [];
+  const siguen = [];
+  const nuevas = [];
+  const vistasA = new Set();
+  N.filas.forEach((f) => {
+    const a = buscar(f);
+    if (!a) { nuevas.push(f); return; }
+    vistasA.add(a.key);
+    if (a.estado === "N" && f.estado === "P") pasaron.push(f);
+    else if (a.estado === "P" && f.estado === "N") retroceden.push(f);
+    else if (f.estado === "N") siguen.push(f);
+  });
+  const faltan = A.filas.filter((a) => !vistasA.has(a.key));
+  return { otroMes: false, pasaron, retroceden, siguen, nuevas, faltan, cargaAnterior: A.carga };
 }
 
 function fechaConAnio(iso) {
@@ -21058,12 +21094,14 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   const [aviso, setAviso] = useState("");
   const [abiertoCoinciden, setAbiertoCoinciden] = useState(false);
   const resultado = useMemo(() => (verif.aplicado ? compararPagos(clientes, convergencias || [], verif.aplicado) : null), [clientes, convergencias, verif.aplicado]);
+  const cambios = useMemo(() => (verif.aplicado && verif.anterior && verif.anterior !== verif.aplicado ? compararArchivosPagos(verif.anterior, verif.aplicado) : null), [verif.aplicado, verif.anterior]);
+  const [verCambios, setVerCambios] = useState(false);
   const vistos = new Set(verif.vistos);
   const reclamar = new Set(verif.reclamar);
   const quitados = new Set(verif.quitados);
   const alternar = (campo, key) => setVerif((v) => ({ ...v, [campo]: v[campo].includes(key) ? v[campo].filter((k) => k !== key) : [...v[campo], key] }));
-  const verificar = () => { setVerif((v) => ({ ...v, aplicado: v.texto })); setEditando(false); setVerReclamo(false); };
-  const limpiar = () => { setVerif((v) => ({ ...v, texto: "", aplicado: null, vistos: [], reclamar: [], quitados: [] })); setEditando(true); setVerReclamo(false); };
+  const verificar = () => { setVerif((v) => ({ ...v, anterior: v.aplicado && v.aplicado !== v.texto ? v.aplicado : v.anterior || null, aplicado: v.texto })); setEditando(false); setVerReclamo(false); };
+  const limpiar = () => { setVerif((v) => ({ ...v, texto: "", anterior: v.aplicado || v.anterior || null, aplicado: null, vistos: [], reclamar: [], quitados: [] })); setEditando(true); setVerReclamo(false); };
   const estiloBoton = { color: "#001E62", border: "1px solid #DFE5EF", background: "#FFFFFF", height: 44, borderRadius: 12, fontSize: 13 };
   const btn = (texto, onClick, fuerte, extra) => (
     <button type="button" onClick={onClick} className="font-bold rounded-lg px-3" style={ { minHeight: 40, fontSize: 12, border: "1.5px solid #001E62", background: fuerte ? "#001E62" : "#fff", color: fuerte ? "#fff" : "#001E62", ...(extra || {}) } }>{texto}</button>
@@ -21092,7 +21130,15 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   const faltanSel = resultado ? resultado.faltan.filter((it) => !quitados.has(it.key)) : [];
   const reclamadas = resultado ? resultado.appPagada.filter((it) => reclamar.has(it.key)) : [];
   const nReclamo = faltanSel.length + reclamadas.length;
-  const textoReclamo = resultado && nReclamo > 0 ? textoReclamoPagos(resultado, faltanSel, reclamadas, verif.corte) : "";
+  const corteFinal = verif.corte || (resultado ? resultado.cargaDia : "") || "";
+  const textoReclamo = resultado && nReclamo > 0 ? textoReclamoPagos(resultado, faltanSel, reclamadas, corteFinal) : "";
+  // Las que marcaste pagadas después de que Tigo cargó el archivo es normal que Tigo aún no las vea.
+  const cargaMs = resultado && resultado.carga ? Date.parse(resultado.carga) : NaN;
+  const marcadaDespues = (it) => { const t = it.ref && it.ref.f1_pagadaEn ? Date.parse(it.ref.f1_pagadaEn) : NaN; return isFinite(cargaMs) && isFinite(t) && t > cargaMs; };
+  const appAntes = resultado ? resultado.appPagada.filter((it) => !marcadaDespues(it)) : [];
+  const appDespues = resultado ? resultado.appPagada.filter(marcadaDespues) : [];
+  const cargaTxt = resultado && resultado.carga ? fechaConAnio(resultado.cargaDia) + ", " + new Date(resultado.carga).toLocaleTimeString("es-PA", { hour: "numeric", minute: "2-digit", timeZone: "America/Panama" }) : "";
+  const mesesMezclados = resultado && resultado.cuenta && Object.keys(resultado.cuenta).length > 1 ? Object.keys(resultado.cuenta).sort().map((k) => mesLabel(k).split(" ")[0].toLowerCase() + " (" + resultado.cuenta[k] + ")").join(" y ") : "";
   const copiar = async () => { if (!textoReclamo) { setAviso("No hay ventas para reclamar."); return; } const ok = await copiarTextoPrecierre(textoReclamo); setAviso(ok ? "✓ Texto copiado" : "No se pudo copiar. Selecciona el texto y cópialo."); };
   const abrirCorreo = () => {
     if (!textoReclamo) { setAviso("No hay ventas para reclamar."); return; }
@@ -21100,7 +21146,7 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
     window.location.href = "mailto:?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(textoReclamo);
   };
   const nCoinciden = resultado ? resultado.coinciden.length : 0;
-  const nRevisar = resultado ? resultado.faltan.length + resultado.tigoPagada.length + resultado.appPagada.length + resultado.sinPagar.length + resultado.noEstan.length : 0;
+  const nRevisar = resultado ? resultado.faltan.length + resultado.tigoPagada.length + appAntes.length + resultado.sinPagar.length + resultado.noEstan.length : 0;
 
   return (
     <div>
@@ -21136,8 +21182,29 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
         <div className="flex flex-col gap-3">
           <div className="font-bold text-sm" style={ { color: "#001E62" } }>
             {resultado.total} ventas revisadas · {nCoinciden} coinciden · {nRevisar} por revisar
+            <span className="font-normal text-xs block" style={ { color: "#5A6680" } }>Tigo te cuenta {resultado.tigoPagadas} de {resultado.total} como pagadas{appDespues.length > 0 ? " · " + appDespues.length + " en espera (las marcaste después del archivo)" : ""}{cargaTxt ? " · archivo cargado el " + cargaTxt : ""}</span>
             {(resultado.ignoradas > 0 || resultado.repetidas > 0) && <span className="font-normal text-xs block" style={ { color: "#5A6680" } }>{[resultado.ignoradas > 0 ? resultado.ignoradas + " líneas no se pudieron leer" : null, resultado.repetidas > 0 ? resultado.repetidas + " repetidas se contaron una vez" : null].filter(Boolean).join(" · ")}</span>}
           </div>
+          {mesesMezclados && <p role="alert" className="text-sm font-bold rounded-xl p-3" style={ { border: "1px solid #F0D9AE", borderLeft: "5px solid #B45309", background: "#FFF3DC", color: "#B45309" } }>⚠ Este archivo mezcla ventas de varios meses: {mesesMezclados}. Revisa que pegaste el archivo correcto.</p>}
+          {cambios && cambios.otroMes && <p className="text-xs rounded-xl p-3 bg-white border" style={ { borderColor: "#DFE5EF", color: "#5A6680" } }>El archivo anterior era de otro mes{cambios.periodoAnterior ? " (" + mesLabel(cambios.periodoAnterior).split(" ")[0].toLowerCase() + ")" : ""}, así que no lo comparo con este.</p>}
+          {cambios && !cambios.otroMes && (
+            <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
+              <button type="button" onClick={() => setVerCambios((v) => !v)} aria-expanded={verCambios} className="w-full text-left" style={ { minHeight: 40 } }>
+                <span className="font-extrabold text-sm" style={ { color: "#001E62" } }>🔄 Desde el archivo anterior</span>
+                <span className="block text-xs" style={ { color: "#5A6680" } }>✓ {cambios.pasaron.length} pasaron a pagadas · {cambios.siguen.length} siguen sin pagar{cambios.nuevas.length > 0 ? " · " + cambios.nuevas.length + " nuevas en el archivo" : ""}{cambios.retroceden.length > 0 ? " · ⚠ " + cambios.retroceden.length + " ya no salen pagadas" : ""}. {verCambios ? "Toca para ocultar." : "Toca para ver cuáles."}</span>
+              </button>
+              {verCambios && (
+                <div className="text-xs mt-2" style={ { color: "#001E62" } }>
+                  {[["✓ Pasaron a pagadas", cambios.pasaron], ["⚠ Ya no salen pagadas", cambios.retroceden], ["Siguen sin pagar", cambios.siguen], ["Nuevas en el archivo", cambios.nuevas]].filter((x) => x[1].length > 0).map((x) => (
+                    <div key={x[0]} className="py-1.5" style={ { borderTop: "1px solid #EEF2F9" } }>
+                      <div className="font-bold">{x[0]} ({x[1].length})</div>
+                      <div style={ { color: "#5A6680", overflowWrap: "anywhere" } }>{x[1].map((f) => (f.tipo === "H" ? "Hogar " : "Móvil ") + f.ids[0]).join(" · ")}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           {grupo("🚨 Instaladas en " + (resultado.periodo ? mesLabel(resultado.periodo).split(" ")[0].toLowerCase() : "el mes") + " y que Tigo no incluyó", "Van incluidas en el reclamo.", resultado.faltan, (it) => fila(it, quitados.has(it.key) ? "fuera del reclamo" : "", [
             btn("Abrir ficha", () => abrirFicha(it)),
             btn(quitados.has(it.key) ? "Volver al reclamo" : "Quitar del reclamo", () => alternar("quitados", it.key)),
@@ -21146,9 +21213,13 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
             btn("Marcar pagada", () => marcarPagada(it), true),
             btn("Abrir ficha", () => abrirFicha(it)),
           ]))}
-          {grupo("🔎 Tú la marcaste pagada y Tigo no la ve", "Márcalas conforme las verifiques en Tigo.", resultado.appPagada, (it) => fila(it, it.ref && it.ref.f1_pagadaEn ? "marcada pagada el " + fechaConAnio(fechaLocalISO(new Date(it.ref.f1_pagadaEn))) : "", [
+          {grupo("🔎 Tú la marcaste pagada y Tigo no la ve", cargaTxt ? "Las marcaste antes de que Tigo cargara el archivo (" + cargaTxt + "). Revisa si de verdad pagaron." : "Márcalas conforme las verifiques en Tigo.", appAntes, (it) => fila(it, it.ref && it.ref.f1_pagadaEn ? "marcada pagada el " + fechaConAnio(fechaLocalISO(new Date(it.ref.f1_pagadaEn))) : "", [
             btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)),
             btn(reclamar.has(it.key) ? "✓ En el reclamo" : "Reclamar", () => alternar("reclamar", it.key), reclamar.has(it.key)),
+            btn("Abrir ficha", () => abrirFicha(it)),
+          ]))}
+          {grupo("🕒 Las marcaste pagadas después del archivo", "Es normal que Tigo aún no las vea. Se aclaran con el próximo archivo.", appDespues, (it) => fila(it, it.ref && it.ref.f1_pagadaEn ? "marcada pagada el " + fechaConAnio(fechaLocalISO(new Date(it.ref.f1_pagadaEn))) : "", [
+            btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)),
             btn("Abrir ficha", () => abrirFicha(it)),
           ]))}
           {grupo("🚨 Sin pagar en Tigo ni en tu app", "Hay que cobrarlas antes del plazo.", resultado.sinPagar, (it) => fila(it, "", [btn("Abrir ficha", () => abrirFicha(it))]))}
@@ -21167,7 +21238,7 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
           </div>
           <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
             <label className="text-xs font-bold block mb-1" style={ { color: "#001E62" } }>Fecha de corte del archivo (opcional)</label>
-            <input type="date" value={verif.corte} onChange={(e) => { const v = e.target.value; setVerif((s) => ({ ...s, corte: v })); }} className="rounded-lg border-2 px-3" style={ { height: 44, borderColor: "#DFE5EF", fontSize: 16, color: "#001E62" } } />
+            <input type="date" value={corteFinal} onChange={(e) => { const v = e.target.value; setVerif((s) => ({ ...s, corte: v })); }} className="rounded-lg border-2 px-3" style={ { height: 44, borderColor: "#DFE5EF", fontSize: 16, color: "#001E62" } } />
             <button type="button" onClick={() => { setVerReclamo(true); setAviso(""); }} className="w-full font-extrabold text-white mt-3" style={ { background: "#001E62", height: 52, borderRadius: 12, fontSize: 14 } }>Generar reclamo ({nReclamo})</button>
             {verReclamo && (nReclamo > 0
               ? <pre className="text-xs mt-3 p-3 rounded-lg" style={ { background: "#F3F6FB", color: "#001E62", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontFamily: "inherit", userSelect: "text" } }>{textoReclamo}</pre>
