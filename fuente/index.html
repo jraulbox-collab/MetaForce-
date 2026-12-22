@@ -21069,22 +21069,18 @@ function fechaConAnio(iso) {
   return `${fmtFechaLarga(iso)} de ${iso.slice(0, 4)}`;
 }
 
-function textoReclamoPagos(res, faltanSel, reclamadas, corte) {
+function fechaCortaPagos(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  if (!m) return "—";
+  return `${Number(m[3])}-${["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][Number(m[2]) - 1]}-${m[1]}`;
+}
+
+// Reporte para enviar por correo: solo la información, agrupada por motivo, sin saludo ni firma.
+function textoReportePagos(res, secciones) {
   const mesTxt = res.periodo ? mesLabel(res.periodo).split(" ")[0].toLowerCase() + " de " + res.periodo.slice(0, 4) : "";
-  const total = faltanSel.length + reclamadas.length;
-  const linea = (it, verbo) => `• ${it.tipo === "H" ? "Suscriptor" : "Teléfono"} ${it.id} · ${it.tipo === "H" ? "Hogar" : "Móvil"} · ${verbo} el ${fechaConAnio(it.fecha)}`;
-  let n = 0;
-  const partes = [];
-  partes.push(`Hola,\n\nRevisé el archivo de pagadas y no pagadas de ${mesTxt}${corte ? " (corte al " + fmtFechaLarga(corte) + ")" : ""} y encontré ${total} venta${total === 1 ? "" : "s"} para revisar. Las detallo abajo.`);
-  if (faltanSel.length) {
-    n++;
-    partes.push(`${n}) Instaladas en ${mesTxt.split(" de ")[0]} y que no aparecen en el archivo (${faltanSel.length})\n\n${faltanSel.map((it) => linea(it, it.tipo === "H" ? "instalada" : "activada")).join("\n")}\n\nSolicito que se incluyan en la comisión de ${mesTxt.split(" de ")[0]}.`);
-  }
-  if (reclamadas.length) {
-    n++;
-    partes.push(`${n}) Aparecen como NO pagadas, pero el cliente ya pagó (${reclamadas.length})\n\n${reclamadas.map((it) => linea(it, it.tipo === "H" ? "instalada" : "activada")).join("\n")}\n\nSolicito que se verifique el pago de estas ventas.`);
-  }
-  partes.push(`Quedo atento. Gracias.${res.vendedor ? "\n" + res.vendedor : ""}`);
+  const linea = (it) => `• ${it.tipo === "H" ? "Hogar" : "Móvil"} ${String(it.id || "").replace(/\D/g, "")}${it.fecha ? " · " + (it.tipo === "H" ? "instalada " : "activada ") + fechaCortaPagos(it.fecha) : ""}`;
+  const partes = [mesTxt ? "Ventas de " + mesTxt : "Ventas"];
+  secciones.filter((x) => x.lista.length > 0).forEach((x) => partes.push(x.titulo + "\n" + x.lista.map(linea).join("\n")));
   return partes.join("\n\n");
 }
 
@@ -21098,6 +21094,7 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   const [verCambios, setVerCambios] = useState(false);
   const [grupoSel, setGrupoSel] = useState(null);
   const [copiado, setCopiado] = useState("");
+  const [avisoNum, setAvisoNum] = useState("");
   const vistos = new Set(verif.vistos);
   const reclamar = new Set(verif.reclamar);
   const quitados = new Set(verif.quitados);
@@ -21119,9 +21116,11 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   const copiarNum = async (it) => {
     const d = String(it.id || "").replace(/\D/g, "");
     const ok = await copiarTextoPrecierre(d);
-    if (ok) { setCopiado(it.key); setAviso(""); setTimeout(() => setCopiado((c) => (c === it.key ? "" : c)), 1800); }
-    else setAviso("No se pudo copiar. Selecciona el número y cópialo.");
+    if (ok) { setCopiado(it.key); setAvisoNum(""); setTimeout(() => setCopiado((c) => (c === it.key ? "" : c)), 1800); }
+    else setAvisoNum("No se pudo copiar. Selecciona el número y cópialo.");
   };
+  const enRep = (it, esFaltan) => (esFaltan ? !quitados.has(it.key) : reclamar.has(it.key));
+  const btnRep = (it, esFaltan) => btn(enRep(it, esFaltan) ? "☑ En el reporte" : "☐ Al reporte", () => alternar(esFaltan ? "quitados" : "reclamar", it.key), enRep(it, esFaltan));
   const marcadaTxt = (it) => (it.ref && it.ref.f1_pagadaEn ? "marcada pagada el " + fmtFechaLarga(fechaLocalISO(new Date(it.ref.f1_pagadaEn))) : "");
   const fila = (it, estadoLinea, botones) => (
     <div key={it.key} className="py-2.5" style={ { borderTop: "1px solid #EEF2F9" } }>
@@ -21136,10 +21135,17 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
     </div>
   );
   const faltanSel = resultado ? resultado.faltan.filter((it) => !quitados.has(it.key)) : [];
-  const reclamadas = resultado ? resultado.appPagada.filter((it) => reclamar.has(it.key)) : [];
-  const nReclamo = faltanSel.length + reclamadas.length;
-  const corteFinal = verif.corte || (resultado ? resultado.cargaDia : "") || "";
-  const textoReclamo = resultado && nReclamo > 0 ? textoReclamoPagos(resultado, faltanSel, reclamadas, corteFinal) : "";
+  const selR = (lista) => lista.filter((it) => reclamar.has(it.key));
+  const seccionesReporte = resultado ? [
+    { titulo: "No aparecen en el archivo:", lista: faltanSel },
+    { titulo: "Pagadas por el cliente, pero aparecen como no pagadas en el archivo:", lista: selR(resultado.appPagada) },
+    { titulo: "Sin pago:", lista: selR(resultado.sinPagar) },
+    { titulo: "Aparecen pagadas en el archivo:", lista: selR(resultado.tigoPagada) },
+    { titulo: "Están en el archivo y no en mi registro:", lista: selR(resultado.noEstan) },
+    { titulo: "Pagadas (coinciden con mi registro):", lista: selR(resultado.coinciden) },
+  ] : [];
+  const nReclamo = seccionesReporte.reduce((a, x) => a + x.lista.length, 0);
+  const textoReclamo = resultado && nReclamo > 0 ? textoReportePagos(resultado, seccionesReporte) : "";
   // Las que marcaste pagadas después de que Tigo cargó el archivo es normal que Tigo aún no las vea.
   const cargaMs = resultado && resultado.carga ? Date.parse(resultado.carga) : NaN;
   const marcadaDespues = (it) => { const t = it.ref && it.ref.f1_pagadaEn ? Date.parse(it.ref.f1_pagadaEn) : NaN; return isFinite(cargaMs) && isFinite(t) && t > cargaMs; };
@@ -21147,22 +21153,22 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   const appDespues = resultado ? resultado.appPagada.filter(marcadaDespues) : [];
   const cargaTxt = resultado && resultado.carga ? fechaConAnio(resultado.cargaDia) + ", " + new Date(resultado.carga).toLocaleTimeString("es-PA", { hour: "numeric", minute: "2-digit", timeZone: "America/Panama" }) : "";
   const mesesMezclados = resultado && resultado.cuenta && Object.keys(resultado.cuenta).length > 1 ? Object.keys(resultado.cuenta).sort().map((k) => mesLabel(k).split(" ")[0].toLowerCase() + " (" + resultado.cuenta[k] + ")").join(" y ") : "";
-  const copiar = async () => { if (!textoReclamo) { setAviso("No hay ventas para reclamar."); return; } const ok = await copiarTextoPrecierre(textoReclamo); setAviso(ok ? "✓ Texto copiado" : "No se pudo copiar. Selecciona el texto y cópialo."); };
+  const copiar = async () => { if (!textoReclamo) { setAviso("No hay ventas en el reporte."); return; } const ok = await copiarTextoPrecierre(textoReclamo); setAviso(ok ? "✓ Texto copiado" : "No se pudo copiar. Selecciona el texto y cópialo."); };
   const abrirCorreo = () => {
-    if (!textoReclamo) { setAviso("No hay ventas para reclamar."); return; }
+    if (!textoReclamo) { setAviso("No hay ventas en el reporte."); return; }
     const asunto = `Revisión de comisión – ventas de ${mesLabel(resultado.periodo).split(" ")[0].toLowerCase()} de ${resultado.periodo.slice(0, 4)}${resultado.vendedor ? " – " + resultado.vendedor : ""}`;
     window.location.href = "mailto:?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(textoReclamo);
   };
   const nCoinciden = resultado ? resultado.coinciden.length : 0;
   const mesCorto = resultado && resultado.periodo ? mesLabel(resultado.periodo).split(" ")[0].toLowerCase() : "el mes";
   const defsGrupos = resultado ? [
-    { k: "faltan", ch: "🚨 No incluidas", titulo: "Instaladas en " + mesCorto + " y que Tigo no incluyó", sub: "Van incluidas en el reclamo.", lista: resultado.faltan, render: (it) => fila(it, quitados.has(it.key) ? "fuera del reclamo" : "", [btn("Abrir ficha", () => abrirFicha(it)), btn(quitados.has(it.key) ? "Volver al reclamo" : "Quitar del reclamo", () => alternar("quitados", it.key))]) },
-    { k: "tigoPagada", ch: "⚠ Tigo dice pagada", titulo: "Tigo dice pagada y tu app no", sub: "Márcalas pagadas si ya las verificaste.", lista: resultado.tigoPagada, render: (it) => fila(it, "en tu app: sin pagar", [btn("Marcar pagada", () => marcarPagada(it), true), btn("Abrir ficha", () => abrirFicha(it))]) },
-    { k: "appAntes", ch: "🔎 Por revisar", titulo: "Tú la marcaste pagada y Tigo no la ve", sub: cargaTxt ? "Las marcaste antes de que Tigo cargara el archivo (" + cargaTxt + "). Revisa si de verdad pagaron." : "Márcalas conforme las verifiques en Tigo.", lista: appAntes, render: (it) => fila(it, marcadaTxt(it), [btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)), btn(reclamar.has(it.key) ? "✓ En el reclamo" : "Reclamar", () => alternar("reclamar", it.key), reclamar.has(it.key)), btn("Abrir ficha", () => abrirFicha(it))]) },
-    { k: "sinPagar", ch: "🚨 Sin pagar", titulo: "Sin pagar en Tigo ni en tu app", sub: "Hay que cobrarlas antes del plazo.", lista: resultado.sinPagar, render: (it) => fila(it, "", [btn("Abrir ficha", () => abrirFicha(it))]) },
-    { k: "appDespues", ch: "🕒 En espera", titulo: "Las marcaste pagadas después del archivo", sub: "Es normal que Tigo aún no las vea. Se aclaran con el próximo archivo.", lista: appDespues, render: (it) => fila(it, marcadaTxt(it), [btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)), btn("Abrir ficha", () => abrirFicha(it))]) },
-    { k: "noEstan", ch: "❓ No en tu app", titulo: "Están en Tigo y no en tu app", sub: null, lista: resultado.noEstan, render: (it) => fila(it, it.estado === "P" ? "Tigo: pagada" : "Tigo: no pagada", []) },
-    { k: "coinciden", ch: "✓ Coinciden", titulo: "Coinciden", sub: "Tigo y tu app dicen lo mismo.", lista: resultado.coinciden, render: (it) => fila(it, "pagada", [btn("Abrir ficha", () => abrirFicha(it))]) },
+    { k: "faltan", ch: "🚨 No incluidas", titulo: "Instaladas en " + mesCorto + " y que Tigo no incluyó", sub: "Van incluidas en el reporte. Quita las que no quieras.", lista: resultado.faltan, render: (it) => fila(it, quitados.has(it.key) ? "fuera del reporte" : "", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it, true)]) },
+    { k: "tigoPagada", ch: "⚠ Tigo dice pagada", titulo: "Tigo dice pagada y tu app no", sub: "Márcalas pagadas si ya las verificaste.", lista: resultado.tigoPagada, render: (it) => fila(it, "en tu app: sin pagar", [btn("Marcar pagada", () => marcarPagada(it), true), btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
+    { k: "appAntes", ch: "🔎 Por revisar", titulo: "Tú la marcaste pagada y Tigo no la ve", sub: cargaTxt ? "Las marcaste antes de que Tigo cargara el archivo (" + cargaTxt + "). Revisa si de verdad pagaron." : "Márcalas conforme las verifiques en Tigo.", lista: appAntes, render: (it) => fila(it, marcadaTxt(it), [btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)), btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
+    { k: "sinPagar", ch: "🚨 Sin pagar", titulo: "Sin pagar en Tigo ni en tu app", sub: "Hay que cobrarlas antes del plazo.", lista: resultado.sinPagar, render: (it) => fila(it, "", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
+    { k: "appDespues", ch: "🕒 En espera", titulo: "Las marcaste pagadas después del archivo", sub: "Es normal que Tigo aún no las vea. Se aclaran con el próximo archivo.", lista: appDespues, render: (it) => fila(it, marcadaTxt(it), [btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)), btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
+    { k: "noEstan", ch: "❓ No en tu app", titulo: "Están en Tigo y no en tu app", sub: null, lista: resultado.noEstan, render: (it) => fila(it, it.estado === "P" ? "Tigo: pagada" : "Tigo: no pagada", [btnRep(it)]) },
+    { k: "coinciden", ch: "✓ Coinciden", titulo: "Coinciden", sub: "Tigo y tu app dicen lo mismo.", lista: resultado.coinciden, render: (it) => fila(it, "pagada", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
   ].filter((d) => d.lista.length > 0) : [];
   const grupoActivo = defsGrupos.find((d) => d.k === grupoSel) || defsGrupos[0] || null;
   const nRevisar = resultado ? resultado.faltan.length + resultado.tigoPagada.length + appAntes.length + resultado.sinPagar.length + resultado.noEstan.length : 0;
@@ -21227,27 +21233,26 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
           {grupoActivo && (
             <>
               <div role="group" aria-label="Grupos de ventas" className="flex flex-wrap gap-2">
-                {defsGrupos.map((d) => { const on = grupoActivo.k === d.k; return <button key={d.k} type="button" aria-pressed={on} onClick={() => { setGrupoSel(d.k); setAviso(""); }} className="font-bold rounded-xl px-3" style={ { minHeight: 44, fontSize: 13, border: "1.5px solid #001E62", background: on ? "#001E62" : "#fff", color: on ? "#fff" : "#001E62" } }>{on ? "✓ " : ""}{d.ch} · {d.lista.length}</button>; })}
+                {defsGrupos.map((d) => { const on = grupoActivo.k === d.k; return <button key={d.k} type="button" aria-pressed={on} onClick={() => { setGrupoSel(d.k); setAvisoNum(""); }} className="font-bold rounded-xl px-3" style={ { minHeight: 44, fontSize: 13, border: "1.5px solid #001E62", background: on ? "#001E62" : "#fff", color: on ? "#fff" : "#001E62" } }>{on ? "✓ " : ""}{d.ch} · {d.lista.length}</button>; })}
               </div>
               <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
                 <div className="font-extrabold text-sm" style={ { color: "#001E62" } }>{grupoActivo.titulo} ({grupoActivo.lista.length})</div>
                 {grupoActivo.sub && <div className="text-xs mb-1" style={ { color: "#5A6680" } }>{grupoActivo.sub}</div>}
                 {grupoActivo.lista.map(grupoActivo.render)}
-                {aviso && <p role="status" className="text-xs font-bold mt-2" style={ { color: "#B45309" } }>{aviso}</p>}
+                {avisoNum && <p role="status" className="text-xs font-bold mt-2" style={ { color: "#B45309" } }>{avisoNum}</p>}
               </div>
             </>
           )}
           <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
-            <label className="text-xs font-bold block mb-1" style={ { color: "#001E62" } }>Fecha de corte del archivo (opcional)</label>
-            <input type="date" value={corteFinal} onChange={(e) => { const v = e.target.value; setVerif((s) => ({ ...s, corte: v })); }} className="rounded-lg border-2 px-3" style={ { height: 44, borderColor: "#DFE5EF", fontSize: 16, color: "#001E62" } } />
-            <button type="button" onClick={() => { setVerReclamo(true); setAviso(""); }} className="w-full font-extrabold text-white mt-3" style={ { background: "#001E62", height: 52, borderRadius: 12, fontSize: 14 } }>Generar reclamo ({nReclamo})</button>
+            <div className="font-extrabold text-sm mb-1" style={ { color: "#001E62" } }>📧 Reporte para correo</div>
+            <button type="button" onClick={() => { setVerReclamo(true); setAviso(""); }} className="w-full font-extrabold text-white" style={ { background: "#001E62", height: 52, borderRadius: 12, fontSize: 14 } }>Generar reporte ({nReclamo})</button>
             {verReclamo && (nReclamo > 0
               ? <pre className="text-xs mt-3 p-3 rounded-lg" style={ { background: "#F3F6FB", color: "#001E62", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontFamily: "inherit", userSelect: "text" } }>{textoReclamo}</pre>
-              : <p className="text-xs mt-3" style={ { color: "#B45309" } }>No hay ventas para reclamar. Marca "Reclamar" en alguna de la lista, o revisa las instaladas que Tigo no incluyó.</p>)}
+              : <p className="text-xs mt-3" style={ { color: "#B45309" } }>No hay ventas en el reporte. Toca "☐ Al reporte" en las ventas que quieras incluir.</p>)}
             <button type="button" onClick={copiar} className="w-full font-bold mt-2" style={ { ...estiloBoton, height: 48 } }>Copiar texto</button>
             <button type="button" onClick={abrirCorreo} className="w-full font-bold mt-2" style={ { ...estiloBoton, height: 48 } }>Abrir en mi correo</button>
             {aviso && <p role="status" className="text-xs font-bold mt-2" style={ { color: "#001E62" } }>{aviso}</p>}
-            <p className="text-xs mt-2" style={ { color: "#5A6680" } }>El reclamo incluye las instaladas que Tigo no contó y las que marcaste como "Reclamar". Solo lleva suscriptor o teléfono.</p>
+            <p className="text-xs mt-2" style={ { color: "#5A6680" } }>El reporte lleva las ventas con "☑ En el reporte": solo el tipo, el número y la fecha, agrupadas por motivo. Sin saludo ni firma.</p>
           </div>
         </div>
       )}
