@@ -20949,7 +20949,7 @@ function leerPagosTigo(texto) {
     vistas.add(key);
     const mc = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})/.exec(g("FECHA_CARGA"));
     if (mc) { const iso = `${mc[3]}-${mc[1].padStart(2, "0")}-${mc[2].padStart(2, "0")}T${mc[4].padStart(2, "0")}:${mc[5]}:00-05:00`; if (iso > carga) carga = iso; }
-    filas.push({ key, tipo, estado: est, ids, fecha: fechaMDAaISO(g(tipo === "H" ? "FECHA_INSTALACION" : "FECHA_ACTIVACION")), vendedor: g("VENDEDOR") });
+    filas.push({ key, tipo, estado: est, ids, fecha: fechaMDAaISO(g(tipo === "H" ? "FECHA_INSTALACION" : "FECHA_ACTIVACION")), vendedor: g("VENDEDOR"), nuevo: true });
   };
   String(texto || "").split(/\r?\n/).forEach((linea) => {
     const t = linea.trim();
@@ -20999,7 +20999,7 @@ function compararPagos(clientes, convergencias, texto) {
   });
   const porTel = new Map();
   (convergencias || []).forEach((m) => { const d = dig(m.telefono); if (d.length >= 7 && !porTel.has(d)) porTel.set(d, m); });
-  const g = { coinciden: [], tigoPagada: [], appPagada: [], sinPagar: [], noEstan: [] };
+  const g = { coinciden: [], tigoPagada: [], appPagada: [], sinPagar: [], noEstan: [], fechaDistinta: [] };
   const usados = new Set();
   filas.forEach((f) => {
     let ref = null;
@@ -21010,6 +21010,12 @@ function compararPagos(clientes, convergencias, texto) {
     if (!ref) { g.noEstan.push(item); return; }
     usados.add(ref.id);
     const appPagada = ref.f1_estado === "pagada";
+    // Venta que Tigo cuenta en otro mes que tu app (solo con el formato nuevo, donde la fecha es la de instalación o activación).
+    const fApp = String((f.tipo === "H" ? ref.fechaInstalacion : fechaActivacionMovil(ref)) || "").slice(0, 10);
+    const fechaMal = !!(f.nuevo && f.fecha && fApp && periodoComision(fApp) !== periodoComision(f.fecha));
+    const soloFecha = fechaMal && f.estado === "P" && appPagada;
+    if (fechaMal) g.fechaDistinta.push({ ...item, key: "D|" + item.key, fecha: fApp, fechaApp: fApp, fechaArchivo: f.fecha, cambiaMes: true, soloFecha });
+    if (soloFecha) return;
     if (f.estado === "P") (appPagada ? g.coinciden : g.tigoPagada).push(item);
     else (appPagada ? g.appPagada : g.sinPagar).push(item);
   });
@@ -21078,7 +21084,7 @@ function fechaCortaPagos(iso) {
 // Reporte para enviar por correo: solo la información, agrupada por motivo, sin saludo ni firma.
 function textoReportePagos(res, secciones) {
   const mesTxt = res.periodo ? mesLabel(res.periodo).split(" ")[0].toLowerCase() + " de " + res.periodo.slice(0, 4) : "";
-  const linea = (it) => `• ${it.tipo === "H" ? "Hogar" : "Móvil"} ${String(it.id || "").replace(/\D/g, "")}${it.fecha ? " · " + (it.tipo === "H" ? "instalada " : "activada ") + fechaCortaPagos(it.fecha) : ""}`;
+  const linea = (it) => `• ${it.tipo === "H" ? "Hogar" : "Móvil"} ${String(it.id || "").replace(/\D/g, "")}${it.fecha ? " · " + (it.tipo === "H" ? "instalada " : "activada ") + fechaCortaPagos(it.fecha) : ""}${it.fechaArchivo ? " (el archivo dice " + fechaCortaPagos(it.fechaArchivo) + ")" : ""}`;
   const partes = [mesTxt ? "Ventas de " + mesTxt : "Ventas"];
   secciones.filter((x) => x.lista.length > 0).forEach((x) => partes.push(x.titulo + "\n" + x.lista.map(linea).join("\n")));
   return partes.join("\n\n");
@@ -21140,6 +21146,7 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
     { titulo: "No aparecen en el archivo:", lista: faltanSel },
     { titulo: "Pagadas por el cliente, pero aparecen como no pagadas en el archivo:", lista: selR(resultado.appPagada) },
     { titulo: "Sin pago:", lista: selR(resultado.sinPagar) },
+    { titulo: "Aparecen en otro mes en el archivo:", lista: selR(resultado.fechaDistinta) },
     { titulo: "Aparecen pagadas en el archivo:", lista: selR(resultado.tigoPagada) },
     { titulo: "Están en el archivo y no en mi registro:", lista: selR(resultado.noEstan) },
     { titulo: "Pagadas (coinciden con mi registro):", lista: selR(resultado.coinciden) },
@@ -21163,6 +21170,7 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   const mesCorto = resultado && resultado.periodo ? mesLabel(resultado.periodo).split(" ")[0].toLowerCase() : "el mes";
   const defsGrupos = resultado ? [
     { k: "faltan", ch: "🚨 No incluidas", titulo: "Instaladas en " + mesCorto + " y que Tigo no incluyó", sub: "Van incluidas en el reporte. Quita las que no quieras.", lista: resultado.faltan, render: (it) => fila(it, quitados.has(it.key) ? "fuera del reporte" : "", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it, true)]) },
+    { k: "fechaDistinta", ch: "📅 Otro mes", titulo: "Tigo las cuenta en otro mes", sub: "La fecha del archivo cae en otro mes que la de tu app. Puede contar en otra comisión. Revísala con Tigo.", lista: resultado.fechaDistinta, render: (it) => fila(it, "archivo: " + fmtFechaLarga(it.fechaArchivo) + " · ⚠ cambia de mes", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
     { k: "tigoPagada", ch: "⚠ Tigo dice pagada", titulo: "Tigo dice pagada y tu app no", sub: "Márcalas pagadas si ya las verificaste.", lista: resultado.tigoPagada, render: (it) => fila(it, "en tu app: sin pagar", [btn("Marcar pagada", () => marcarPagada(it), true), btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
     { k: "appAntes", ch: "🔎 Por revisar", titulo: "Tú la marcaste pagada y Tigo no la ve", sub: cargaTxt ? "Las marcaste antes de que Tigo cargara el archivo (" + cargaTxt + "). Revisa si de verdad pagaron." : "Márcalas conforme las verifiques en Tigo.", lista: appAntes, render: (it) => fila(it, marcadaTxt(it), [btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)), btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
     { k: "sinPagar", ch: "🚨 Sin pagar", titulo: "Sin pagar en Tigo ni en tu app", sub: "Hay que cobrarlas antes del plazo.", lista: resultado.sinPagar, render: (it) => fila(it, "", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
@@ -21171,7 +21179,7 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
     { k: "coinciden", ch: "✓ Coinciden", titulo: "Coinciden", sub: "Tigo y tu app dicen lo mismo.", lista: resultado.coinciden, render: (it) => fila(it, "pagada", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
   ].filter((d) => d.lista.length > 0) : [];
   const grupoActivo = defsGrupos.find((d) => d.k === grupoSel) || defsGrupos[0] || null;
-  const nRevisar = resultado ? resultado.faltan.length + resultado.tigoPagada.length + appAntes.length + resultado.sinPagar.length + resultado.noEstan.length : 0;
+  const nRevisar = resultado ? resultado.faltan.length + resultado.tigoPagada.length + appAntes.length + resultado.sinPagar.length + resultado.noEstan.length + resultado.fechaDistinta.filter((x) => x.soloFecha).length : 0;
 
   return (
     <div>
