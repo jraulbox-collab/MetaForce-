@@ -21105,6 +21105,7 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   const [grupoSel, setGrupoSel] = useState(null);
   const [copiado, setCopiado] = useState("");
   const [avisoNum, setAvisoNum] = useState("");
+  const [buscar, setBuscar] = useState("");
   const vistos = new Set(verif.vistos);
   const reclamar = new Set(verif.reclamar);
   const quitados = new Set(verif.quitados);
@@ -21139,18 +21140,27 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   const cargaAntMs = cambios && !cambios.otroMes && cambios.cargaAnterior ? Date.parse(cambios.cargaAnterior) : NaN;
   const persistente = (it) => { const t = it.ref && it.ref.f1_pagadaEn ? Date.parse(it.ref.f1_pagadaEn) : NaN; return siguenKeys.has(it.key) && isFinite(cargaAntMs) && isFinite(t) && t <= cargaAntMs; };
   const marcadaTxt = (it) => (it.ref && it.ref.f1_pagadaEn ? "marcada pagada el " + fmtFechaLarga(fechaLocalISO(new Date(it.ref.f1_pagadaEn))) : "");
-  const fila = (it, estadoLinea, botones) => (
-    <div key={it.key} className="py-2.5" style={ { borderTop: "1px solid #EEF2F9" } }>
-      <div className="flex items-center gap-2">
-        <span className="font-extrabold" style={ { color: "#001E62", fontSize: 18, letterSpacing: 0.3 } }>{it.id}</span>
-        <span className="text-xs font-bold rounded px-1.5" style={ { color: "#001E62", border: "1px solid #AFC0DA" } }>{it.tipo === "H" ? "Hogar" : "Móvil"}</span>
-        <button type="button" onClick={() => copiarNum(it)} aria-label={"Copiar número " + String(it.id || "").replace(/\D/g, "")} className="ml-auto font-bold rounded-lg px-3 shrink-0" style={ { minHeight: 40, fontSize: 12, border: "1.5px solid #001E62", background: copiado === it.key ? "#001E62" : "#fff", color: copiado === it.key ? "#fff" : "#001E62" } }>{copiado === it.key ? "✓ Copiado" : "📋 Copiar"}</button>
+  const fila = (it, estadoLinea, botones) => {
+    const partes = String(estadoLinea || "").split(" · ").filter(Boolean);
+    const alertas = partes.filter((x) => x.startsWith("⚠"));
+    const normales = [fechaTxt(it)].concat(partes.filter((x) => !x.startsWith("⚠")));
+    return (
+      <div key={it.key} className="flex" style={ { borderTop: "1px solid #EEF2F9" } }>
+        <div style={ { width: 6, background: "#001E62", flexShrink: 0 } } aria-hidden="true" />
+        <div className="py-2.5 pl-3 min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="font-extrabold" style={ { color: "#001E62", fontSize: 19, letterSpacing: 0.3 } }>{it.id}</span>
+            <span className="text-xs font-bold rounded px-1.5" style={ { color: "#001E62", border: "1px solid #AFC0DA" } }>{it.tipo === "H" ? "🏠 Hogar" : "📱 Móvil"}</span>
+            <button type="button" onClick={() => copiarNum(it)} aria-label={"Copiar número " + String(it.id || "").replace(/\D/g, "")} className="ml-auto font-bold rounded-lg px-3 shrink-0" style={ { minHeight: 40, fontSize: 12, border: "1.5px solid #001E62", background: copiado === it.key ? "#001E62" : "#fff", color: copiado === it.key ? "#fff" : "#001E62" } }>{copiado === it.key ? "✓ Copiado" : "📋 Copiar"}</button>
+          </div>
+          <div className="text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{nombreDe(it) || "Sin nombre en tu app"}</div>
+          <div className="text-xs" style={ { color: "#5A6680" } }>{normales.join(" · ")}</div>
+          {alertas.map((x) => <div key={x} className="text-xs font-bold mt-1" style={ { color: "#B45309" } }>{x}</div>)}
+          <div className="flex flex-wrap gap-2 mt-2">{botones}</div>
+        </div>
       </div>
-      <div className="text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{nombreDe(it) || "Sin nombre en tu app"}</div>
-      <div className="text-xs" style={ { color: "#5A6680" } }>{[fechaTxt(it), estadoLinea].filter(Boolean).join(" · ")}</div>
-      <div className="flex flex-wrap gap-2 mt-1.5">{botones}</div>
-    </div>
-  );
+    );
+  };
   const faltanSel = resultado ? resultado.faltan.filter((it) => !quitados.has(it.key)) : [];
   const selR = (lista) => lista.filter((it) => reclamar.has(it.key));
   const seccionesReporte = resultado ? [
@@ -21192,6 +21202,26 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
     { k: "coinciden", ch: "✓ Coinciden", titulo: "Coinciden", sub: "Tigo y tu app dicen lo mismo.", lista: resultado.coinciden, render: (it) => fila(it, "pagada", [btn("Abrir ficha", () => abrirFicha(it)), btnRep(it)]) },
   ].filter((d) => d.lista.length > 0) : [];
   const grupoActivo = defsGrupos.find((d) => d.k === grupoSel) || defsGrupos[0] || null;
+  const todasEnRep = (d) => d.lista.length > 0 && d.lista.every((it) => enRep(it, d.k === "faltan"));
+  const alternarTodas = (d) => {
+    const esF = d.k === "faltan";
+    const campo = esF ? "quitados" : "reclamar";
+    const keys = d.lista.map((it) => it.key);
+    const todas = todasEnRep(d);
+    setVerif((st) => {
+      const cur = new Set(st[campo] || []);
+      keys.forEach((k) => { if (esF ? todas : !todas) cur.add(k); else cur.delete(k); });
+      return { ...st, [campo]: [...cur] };
+    });
+  };
+  const qBuscar = buscar.replace(/\D/g, "");
+  const encontrados = [];
+  if (resultado && qBuscar.length >= 4) {
+    defsGrupos.forEach((d) => d.lista.forEach((it) => {
+      const nums = [it.id, it.ref && it.ref.numeroSuscriptor, it.ref && it.ref.cuentaTigo, it.ref && it.ref.telefono].map((x) => String(x || "").replace(/\D/g, ""));
+      if (nums.some((n) => n && n.includes(qBuscar))) encontrados.push({ d, it });
+    }));
+  }
   const nRevisar = resultado ? resultado.faltan.length + resultado.tigoPagada.length + appAntes.length + resultado.sinPagar.length + resultado.noEstan.length + resultado.fechaDistinta.filter((x) => x.soloFecha).length : 0;
 
   return (
@@ -21226,12 +21256,38 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
       )}
       {!editando && resultado && resultado.total > 0 && (
         <div className="flex flex-col gap-3">
-          <div className="font-bold text-sm" style={ { color: "#001E62" } }>
-            {resultado.total} ventas revisadas · {nCoinciden} coinciden · {nRevisar} por revisar
-            <span className="font-bold text-xs block mt-1" style={ { color: "#001E62" } }>🏠 Hogar: {resultado.porTipo.H.total} en el archivo · {resultado.porTipo.H.pagadas} pagadas · {resultado.porTipo.H.total - resultado.porTipo.H.pagadas} sin pagar</span>
-            <span className="font-bold text-xs block" style={ { color: "#001E62" } }>📱 Móvil: {resultado.porTipo.M.total} en el archivo · {resultado.porTipo.M.pagadas} pagadas · {resultado.porTipo.M.total - resultado.porTipo.M.pagadas} sin pagar</span>
-            <span className="font-normal text-xs block" style={ { color: "#5A6680" } }>Total: Tigo te cuenta {resultado.tigoPagadas} de {resultado.total} como pagadas{appDespues.length > 0 ? " · " + appDespues.length + " en espera (las marcaste después del archivo)" : ""}{cargaTxt ? " · archivo cargado el " + cargaTxt : ""}</span>
-            {(resultado.ignoradas > 0 || resultado.repetidas > 0) && <span className="font-normal text-xs block" style={ { color: "#5A6680" } }>{[resultado.ignoradas > 0 ? resultado.ignoradas + " líneas no se pudieron leer" : null, resultado.repetidas > 0 ? resultado.repetidas + " repetidas se contaron una vez" : null].filter(Boolean).join(" · ")}</span>}
+          <div style={ { color: "#001E62" } }>
+            <div className="font-extrabold text-base mb-2">{resultado.periodo ? mesLabel(resultado.periodo) + " · " : ""}{resultado.total} ventas revisadas</div>
+            <div className="grid gap-2" style={ { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }>
+              {[["H", "🏠 Hogar"], ["M", "📱 Móvil"]].map((x) => { const t = resultado.porTipo[x[0]]; const pc = t.total ? Math.round((t.pagadas * 100) / t.total) : 0; return (
+                <div key={x[0]} className="bg-white rounded-xl p-3" style={ { border: "1.5px solid #001E62" } }>
+                  <div className="text-xs font-bold">{x[1]}</div>
+                  <div className="font-extrabold" style={ { fontSize: 30, lineHeight: 1.1 } }>{t.total}</div>
+                  <div style={ { height: 8, borderRadius: 4, border: "1.5px solid #001E62", overflow: "hidden", background: "#fff", marginTop: 4 } } aria-hidden="true"><div style={ { width: pc + "%", height: "100%", background: "#001E62" } } /></div>
+                  <div className="text-xs mt-1.5"><b>{t.pagadas} pagadas</b> · {t.total - t.pagadas} sin pagar</div>
+                </div>
+              ); })}
+            </div>
+            <div className="text-xs mt-2"><b>Total:</b> Tigo te cuenta {resultado.tigoPagadas} de {resultado.total} pagadas · {nCoinciden} coinciden · <b>{nRevisar} por revisar</b></div>
+            <div className="text-xs" style={ { color: "#5A6680" } }>{[appDespues.length > 0 ? appDespues.length + " en espera (las marcaste después del archivo)" : "", cargaTxt ? "archivo cargado el " + cargaTxt : ""].filter(Boolean).join(" · ")}</div>
+            {(resultado.ignoradas > 0 || resultado.repetidas > 0) && <div className="text-xs" style={ { color: "#5A6680" } }>{[resultado.ignoradas > 0 ? resultado.ignoradas + " líneas no se pudieron leer" : null, resultado.repetidas > 0 ? resultado.repetidas + " repetidas se contaron una vez" : null].filter(Boolean).join(" · ")}</div>}
+          </div>
+          <button type="button" onClick={() => { setVerReclamo(true); setAviso(""); setTimeout(() => { const el = document.getElementById("reporte-pagos"); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); }} className="w-full flex items-center gap-2 rounded-xl px-4 text-left" style={ { background: "#001E62", color: "#fff", minHeight: 52 } }>
+            <span style={ { fontSize: 18 } } aria-hidden="true">📧</span>
+            <span className="flex-1 font-extrabold text-sm">Reporte para correo</span>
+            <span className="font-bold text-xs rounded-lg px-3 py-1.5" style={ { background: "#fff", color: "#001E62" } }>{nReclamo} elegidas</span>
+          </button>
+          <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
+            <label htmlFor="buscar-pagos" className="text-xs font-bold block mb-1" style={ { color: "#001E62" } }>🔎 Buscar un número (suscriptor o teléfono)</label>
+            <input id="buscar-pagos" type="text" inputMode="numeric" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Pega o escribe al menos 4 dígitos" className="w-full rounded-lg border-2 px-3" style={ { height: 44, borderColor: "#DFE5EF", fontSize: 16, color: "#001E62" } } />
+            {qBuscar.length >= 4 && (encontrados.length > 0
+              ? <div className="mt-2">{encontrados.slice(0, 6).map((x) => (
+                  <div key={x.d.k + x.it.key}>
+                    <div className="text-xs font-bold pt-2" style={ { color: "#5A6680" } }>Está en: {x.d.ch}</div>
+                    {x.d.render(x.it)}
+                  </div>
+                ))}</div>
+              : <p className="text-xs mt-2 font-bold" style={ { color: "#B45309" } }>No está en el archivo. Revisa que lo escribiste bien.</p>)}
           </div>
           {mesesMezclados && <p role="alert" className="text-sm font-bold rounded-xl p-3" style={ { border: "1px solid #F0D9AE", borderLeft: "5px solid #B45309", background: "#FFF3DC", color: "#B45309" } }>⚠ Este archivo mezcla ventas de varios meses: {mesesMezclados}. Revisa que pegaste el archivo correcto.</p>}
           {cambios && cambios.otroMes && <p className="text-xs rounded-xl p-3 bg-white border" style={ { borderColor: "#DFE5EF", color: "#5A6680" } }>El archivo anterior era de otro mes{cambios.periodoAnterior ? " (" + mesLabel(cambios.periodoAnterior).split(" ")[0].toLowerCase() + ")" : ""}, así que no lo comparo con este.</p>}
@@ -21255,18 +21311,20 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
           )}
           {grupoActivo && (
             <>
-              <div role="group" aria-label="Grupos de ventas" className="flex flex-wrap gap-2">
-                {defsGrupos.map((d) => { const on = grupoActivo.k === d.k; return <button key={d.k} type="button" aria-pressed={on} onClick={() => { setGrupoSel(d.k); setAvisoNum(""); }} className="font-bold rounded-xl px-3" style={ { minHeight: 44, fontSize: 13, border: "1.5px solid #001E62", background: on ? "#001E62" : "#fff", color: on ? "#fff" : "#001E62" } }>{on ? "✓ " : ""}{d.ch} · {d.lista.length}</button>; })}
+              <div className="font-extrabold text-sm" style={ { color: "#001E62" } }>Qué revisar</div>
+              <div role="group" aria-label="Grupos de ventas" className="grid gap-2" style={ { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }>
+                {defsGrupos.map((d) => { const on = grupoActivo.k === d.k; return <button key={d.k} type="button" aria-pressed={on} onClick={() => { setGrupoSel(d.k); setAvisoNum(""); }} className="font-bold rounded-xl px-3 flex items-center justify-between gap-2 text-left" style={ { minHeight: 48, fontSize: 13, border: "1.5px solid #001E62", background: on ? "#001E62" : "#fff", color: on ? "#fff" : "#001E62" } }><span>{on ? "✓ " : ""}{d.ch}</span><span style={ { fontSize: 17 } }>{d.lista.length}</span></button>; })}
               </div>
               <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
                 <div className="font-extrabold text-sm" style={ { color: "#001E62" } }>{grupoActivo.titulo} ({grupoActivo.lista.length})</div>
                 {grupoActivo.sub && <div className="text-xs mb-1" style={ { color: "#5A6680" } }>{grupoActivo.sub}</div>}
+                {grupoActivo.lista.length > 1 && <button type="button" onClick={() => alternarTodas(grupoActivo)} className="font-bold rounded-lg px-3 mb-2" style={ { minHeight: 40, fontSize: 12, border: "1.5px solid #001E62", background: todasEnRep(grupoActivo) ? "#001E62" : "#fff", color: todasEnRep(grupoActivo) ? "#fff" : "#001E62" } }>{todasEnRep(grupoActivo) ? "☐ Quitar todas del reporte" : "☑ Todas al reporte"}</button>}
                 {grupoActivo.lista.map(grupoActivo.render)}
                 {avisoNum && <p role="status" className="text-xs font-bold mt-2" style={ { color: "#B45309" } }>{avisoNum}</p>}
               </div>
             </>
           )}
-          <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
+          <div id="reporte-pagos" className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
             <div className="font-extrabold text-sm mb-1" style={ { color: "#001E62" } }>📧 Reporte para correo</div>
             <button type="button" onClick={() => { setVerReclamo(true); setAviso(""); }} className="w-full font-extrabold text-white" style={ { background: "#001E62", height: 52, borderRadius: 12, fontSize: 14 } }>Generar reporte ({nReclamo})</button>
             {verReclamo && (nReclamo > 0
