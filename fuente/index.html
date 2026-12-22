@@ -21096,37 +21096,45 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
   const resultado = useMemo(() => (verif.aplicado ? compararPagos(clientes, convergencias || [], verif.aplicado) : null), [clientes, convergencias, verif.aplicado]);
   const cambios = useMemo(() => (verif.aplicado && verif.anterior && verif.anterior !== verif.aplicado ? compararArchivosPagos(verif.anterior, verif.aplicado) : null), [verif.aplicado, verif.anterior]);
   const [verCambios, setVerCambios] = useState(false);
+  const [grupoSel, setGrupoSel] = useState(null);
+  const [copiado, setCopiado] = useState("");
   const vistos = new Set(verif.vistos);
   const reclamar = new Set(verif.reclamar);
   const quitados = new Set(verif.quitados);
   const alternar = (campo, key) => setVerif((v) => ({ ...v, [campo]: v[campo].includes(key) ? v[campo].filter((k) => k !== key) : [...v[campo], key] }));
-  const verificar = () => { setVerif((v) => ({ ...v, anterior: v.aplicado && v.aplicado !== v.texto ? v.aplicado : v.anterior || null, aplicado: v.texto })); setEditando(false); setVerReclamo(false); };
-  const limpiar = () => { setVerif((v) => ({ ...v, texto: "", anterior: v.aplicado || v.anterior || null, aplicado: null, vistos: [], reclamar: [], quitados: [] })); setEditando(true); setVerReclamo(false); };
+  const mismaCarga = (a, b) => { try { const x = leerPagosTigo(a).carga; return !!x && x === leerPagosTigo(b).carga; } catch (e) { return false; } };
+  const verificar = () => { setVerif((v) => ({ ...v, anterior: v.aplicado && v.aplicado !== v.texto && !mismaCarga(v.aplicado, v.texto) ? v.aplicado : v.anterior || null, aplicado: v.texto })); setEditando(false); setVerReclamo(false); };
+  const limpiar = () => { setVerif((v) => ({ ...v, texto: "", anterior: v.aplicado && !(v.anterior && mismaCarga(v.aplicado, v.anterior)) ? v.aplicado : v.anterior || null, aplicado: null, vistos: [], reclamar: [], quitados: [] })); setEditando(true); setVerReclamo(false); };
   const estiloBoton = { color: "#001E62", border: "1px solid #DFE5EF", background: "#FFFFFF", height: 44, borderRadius: 12, fontSize: 13 };
   const btn = (texto, onClick, fuerte, extra) => (
     <button type="button" onClick={onClick} className="font-bold rounded-lg px-3" style={ { minHeight: 40, fontSize: 12, border: "1.5px solid #001E62", background: fuerte ? "#001E62" : "#fff", color: fuerte ? "#fff" : "#001E62", ...(extra || {}) } }>{texto}</button>
   );
   const nombreDe = (it) => (it.ref && it.ref.nombre) || "";
-  const fechaTxt = (it) => (it.tipo === "H" ? "Instalada el " : "Activada el ") + fechaConAnio(it.fecha);
+  const fechaTxt = (it) => (it.tipo === "H" ? "Instalada el " : "Activada el ") + (it.fecha ? fmtFechaLarga(it.fecha) : "—");
   const abrirFicha = (it) => { if (!it.ref) return; if (it.tipo === "H") onAbrirCliente(it.ref); else onAbrirMovil(it.ref.id); };
   const marcarPagada = (it) => {
     if (it.tipo === "H") onPedirPagadaHogar(it.ref.id);
     else confirmarAccion(null, `¿Confirmas que ${nombreDe(it)} ya pagó su 1ra factura?`, () => onMarcarPagadaMovil(it.ref.id), { si: "Sí, marcar pagada" });
   };
-  const fila = (it, extraMeta, botones) => (
-    <div key={it.key} className="py-2" style={ { borderTop: "1px solid #EEF2F9" } }>
-      <div className="font-bold text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{it.id} · {it.tipo === "H" ? "Hogar" : "Móvil"}{nombreDe(it) ? " · " + nombreDe(it) : ""}</div>
-      <div className="text-xs" style={ { color: "#5A6680" } }>{fechaTxt(it)}{extraMeta ? " · " + extraMeta : ""}</div>
+  const copiarNum = async (it) => {
+    const d = String(it.id || "").replace(/\D/g, "");
+    const ok = await copiarTextoPrecierre(d);
+    if (ok) { setCopiado(it.key); setAviso(""); setTimeout(() => setCopiado((c) => (c === it.key ? "" : c)), 1800); }
+    else setAviso("No se pudo copiar. Selecciona el número y cópialo.");
+  };
+  const marcadaTxt = (it) => (it.ref && it.ref.f1_pagadaEn ? "marcada pagada el " + fmtFechaLarga(fechaLocalISO(new Date(it.ref.f1_pagadaEn))) : "");
+  const fila = (it, estadoLinea, botones) => (
+    <div key={it.key} className="py-2.5" style={ { borderTop: "1px solid #EEF2F9" } }>
+      <div className="flex items-center gap-2">
+        <span className="font-extrabold" style={ { color: "#001E62", fontSize: 18, letterSpacing: 0.3 } }>{it.id}</span>
+        <span className="text-xs font-bold rounded px-1.5" style={ { color: "#001E62", border: "1px solid #AFC0DA" } }>{it.tipo === "H" ? "Hogar" : "Móvil"}</span>
+        <button type="button" onClick={() => copiarNum(it)} aria-label={"Copiar número " + String(it.id || "").replace(/\D/g, "")} className="ml-auto font-bold rounded-lg px-3 shrink-0" style={ { minHeight: 40, fontSize: 12, border: "1.5px solid #001E62", background: copiado === it.key ? "#001E62" : "#fff", color: copiado === it.key ? "#fff" : "#001E62" } }>{copiado === it.key ? "✓ Copiado" : "📋 Copiar"}</button>
+      </div>
+      <div className="text-sm" style={ { color: "#001E62", overflowWrap: "anywhere" } }>{nombreDe(it) || "Sin nombre en tu app"}</div>
+      <div className="text-xs" style={ { color: "#5A6680" } }>{[fechaTxt(it), estadoLinea].filter(Boolean).join(" · ")}</div>
       <div className="flex flex-wrap gap-2 mt-1.5">{botones}</div>
     </div>
   );
-  const grupo = (titulo, sub, lista, render) => (lista.length === 0 ? null : (
-    <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
-      <div className="font-extrabold text-sm" style={ { color: "#001E62" } }>{titulo} ({lista.length})</div>
-      {sub && <div className="text-xs mb-1" style={ { color: "#5A6680" } }>{sub}</div>}
-      {lista.map(render)}
-    </div>
-  ));
   const faltanSel = resultado ? resultado.faltan.filter((it) => !quitados.has(it.key)) : [];
   const reclamadas = resultado ? resultado.appPagada.filter((it) => reclamar.has(it.key)) : [];
   const nReclamo = faltanSel.length + reclamadas.length;
@@ -21146,6 +21154,17 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
     window.location.href = "mailto:?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(textoReclamo);
   };
   const nCoinciden = resultado ? resultado.coinciden.length : 0;
+  const mesCorto = resultado && resultado.periodo ? mesLabel(resultado.periodo).split(" ")[0].toLowerCase() : "el mes";
+  const defsGrupos = resultado ? [
+    { k: "faltan", ch: "🚨 No incluidas", titulo: "Instaladas en " + mesCorto + " y que Tigo no incluyó", sub: "Van incluidas en el reclamo.", lista: resultado.faltan, render: (it) => fila(it, quitados.has(it.key) ? "fuera del reclamo" : "", [btn("Abrir ficha", () => abrirFicha(it)), btn(quitados.has(it.key) ? "Volver al reclamo" : "Quitar del reclamo", () => alternar("quitados", it.key))]) },
+    { k: "tigoPagada", ch: "⚠ Tigo dice pagada", titulo: "Tigo dice pagada y tu app no", sub: "Márcalas pagadas si ya las verificaste.", lista: resultado.tigoPagada, render: (it) => fila(it, "en tu app: sin pagar", [btn("Marcar pagada", () => marcarPagada(it), true), btn("Abrir ficha", () => abrirFicha(it))]) },
+    { k: "appAntes", ch: "🔎 Por revisar", titulo: "Tú la marcaste pagada y Tigo no la ve", sub: cargaTxt ? "Las marcaste antes de que Tigo cargara el archivo (" + cargaTxt + "). Revisa si de verdad pagaron." : "Márcalas conforme las verifiques en Tigo.", lista: appAntes, render: (it) => fila(it, marcadaTxt(it), [btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)), btn(reclamar.has(it.key) ? "✓ En el reclamo" : "Reclamar", () => alternar("reclamar", it.key), reclamar.has(it.key)), btn("Abrir ficha", () => abrirFicha(it))]) },
+    { k: "sinPagar", ch: "🚨 Sin pagar", titulo: "Sin pagar en Tigo ni en tu app", sub: "Hay que cobrarlas antes del plazo.", lista: resultado.sinPagar, render: (it) => fila(it, "", [btn("Abrir ficha", () => abrirFicha(it))]) },
+    { k: "appDespues", ch: "🕒 En espera", titulo: "Las marcaste pagadas después del archivo", sub: "Es normal que Tigo aún no las vea. Se aclaran con el próximo archivo.", lista: appDespues, render: (it) => fila(it, marcadaTxt(it), [btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)), btn("Abrir ficha", () => abrirFicha(it))]) },
+    { k: "noEstan", ch: "❓ No en tu app", titulo: "Están en Tigo y no en tu app", sub: null, lista: resultado.noEstan, render: (it) => fila(it, it.estado === "P" ? "Tigo: pagada" : "Tigo: no pagada", []) },
+    { k: "coinciden", ch: "✓ Coinciden", titulo: "Coinciden", sub: "Tigo y tu app dicen lo mismo.", lista: resultado.coinciden, render: (it) => fila(it, "pagada", [btn("Abrir ficha", () => abrirFicha(it))]) },
+  ].filter((d) => d.lista.length > 0) : [];
+  const grupoActivo = defsGrupos.find((d) => d.k === grupoSel) || defsGrupos[0] || null;
   const nRevisar = resultado ? resultado.faltan.length + resultado.tigoPagada.length + appAntes.length + resultado.sinPagar.length + resultado.noEstan.length : 0;
 
   return (
@@ -21205,37 +21224,19 @@ function VerificarPagos({ clientes, convergencias, verif, setVerif, onAbrirClien
               )}
             </div>
           )}
-          {grupo("🚨 Instaladas en " + (resultado.periodo ? mesLabel(resultado.periodo).split(" ")[0].toLowerCase() : "el mes") + " y que Tigo no incluyó", "Van incluidas en el reclamo.", resultado.faltan, (it) => fila(it, quitados.has(it.key) ? "fuera del reclamo" : "", [
-            btn("Abrir ficha", () => abrirFicha(it)),
-            btn(quitados.has(it.key) ? "Volver al reclamo" : "Quitar del reclamo", () => alternar("quitados", it.key)),
-          ]))}
-          {grupo("⚠ Tigo dice pagada y tu app no", null, resultado.tigoPagada, (it) => fila(it, "en tu app: sin pagar", [
-            btn("Marcar pagada", () => marcarPagada(it), true),
-            btn("Abrir ficha", () => abrirFicha(it)),
-          ]))}
-          {grupo("🔎 Tú la marcaste pagada y Tigo no la ve", cargaTxt ? "Las marcaste antes de que Tigo cargara el archivo (" + cargaTxt + "). Revisa si de verdad pagaron." : "Márcalas conforme las verifiques en Tigo.", appAntes, (it) => fila(it, it.ref && it.ref.f1_pagadaEn ? "marcada pagada el " + fechaConAnio(fechaLocalISO(new Date(it.ref.f1_pagadaEn))) : "", [
-            btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)),
-            btn(reclamar.has(it.key) ? "✓ En el reclamo" : "Reclamar", () => alternar("reclamar", it.key), reclamar.has(it.key)),
-            btn("Abrir ficha", () => abrirFicha(it)),
-          ]))}
-          {grupo("🕒 Las marcaste pagadas después del archivo", "Es normal que Tigo aún no las vea. Se aclaran con el próximo archivo.", appDespues, (it) => fila(it, it.ref && it.ref.f1_pagadaEn ? "marcada pagada el " + fechaConAnio(fechaLocalISO(new Date(it.ref.f1_pagadaEn))) : "", [
-            btn(vistos.has(it.key) ? "✓ La vi pagada en Tigo" : "Ya la vi pagada en Tigo", () => alternar("vistos", it.key)),
-            btn("Abrir ficha", () => abrirFicha(it)),
-          ]))}
-          {grupo("🚨 Sin pagar en Tigo ni en tu app", "Hay que cobrarlas antes del plazo.", resultado.sinPagar, (it) => fila(it, "", [btn("Abrir ficha", () => abrirFicha(it))]))}
-          {grupo("❓ Están en Tigo y no en tu app", null, resultado.noEstan, (it) => (
-            <div key={it.key} className="py-2" style={ { borderTop: "1px solid #EEF2F9" } }>
-              <div className="font-bold text-sm" style={ { color: "#001E62" } }>{it.id} · {it.tipo === "H" ? "Hogar" : "Móvil"}</div>
-              <div className="text-xs" style={ { color: "#5A6680" } }>{it.fecha ? fechaTxt(it) + " · " : ""}{it.estado === "P" ? "Tigo: pagada" : "Tigo: no pagada"}</div>
-            </div>
-          ))}
-          <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
-            <button type="button" onClick={() => setAbiertoCoinciden((v) => !v)} aria-expanded={abiertoCoinciden} className="w-full text-left" style={ { minHeight: 40 } }>
-              <span className="font-extrabold text-sm" style={ { color: "#001E62" } }>✓ Coinciden ({nCoinciden})</span>
-              <span className="block text-xs" style={ { color: "#5A6680" } }>Tigo y tu app dicen lo mismo. {abiertoCoinciden ? "Toca para ocultar." : "Toca para ver."}</span>
-            </button>
-            {abiertoCoinciden && resultado.coinciden.map((it) => fila(it, "pagada", [btn("Abrir ficha", () => abrirFicha(it))]))}
-          </div>
+          {grupoActivo && (
+            <>
+              <div role="group" aria-label="Grupos de ventas" className="flex flex-wrap gap-2">
+                {defsGrupos.map((d) => { const on = grupoActivo.k === d.k; return <button key={d.k} type="button" aria-pressed={on} onClick={() => { setGrupoSel(d.k); setAviso(""); }} className="font-bold rounded-xl px-3" style={ { minHeight: 44, fontSize: 13, border: "1.5px solid #001E62", background: on ? "#001E62" : "#fff", color: on ? "#fff" : "#001E62" } }>{on ? "✓ " : ""}{d.ch} · {d.lista.length}</button>; })}
+              </div>
+              <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
+                <div className="font-extrabold text-sm" style={ { color: "#001E62" } }>{grupoActivo.titulo} ({grupoActivo.lista.length})</div>
+                {grupoActivo.sub && <div className="text-xs mb-1" style={ { color: "#5A6680" } }>{grupoActivo.sub}</div>}
+                {grupoActivo.lista.map(grupoActivo.render)}
+                {aviso && <p role="status" className="text-xs font-bold mt-2" style={ { color: "#B45309" } }>{aviso}</p>}
+              </div>
+            </>
+          )}
           <div className="bg-white rounded-xl border p-3" style={ { borderColor: "#DFE5EF" } }>
             <label className="text-xs font-bold block mb-1" style={ { color: "#001E62" } }>Fecha de corte del archivo (opcional)</label>
             <input type="date" value={corteFinal} onChange={(e) => { const v = e.target.value; setVerif((s) => ({ ...s, corte: v })); }} className="rounded-lg border-2 px-3" style={ { height: 44, borderColor: "#DFE5EF", fontSize: 16, color: "#001E62" } } />
