@@ -8354,11 +8354,12 @@ function FormBarrioNuevo({ datos, inicial, onGuardar, onCancelar }) {
   const [nombre, setNombre] = useState(inicial.nombre || "");
   const [prov, setProv] = useState(inicial.provincia || "");
   const [dist, setDist] = useState(inicial.distrito || "");
-  const [corr, setCorr] = useState(inicial.corregimiento || "");
-  const [otroDist, setOtroDist] = useState("");
-  const [otroCorr, setOtroCorr] = useState("");
-  const [casas, setCasas] = useState("");
   const OTRO = "__otro__";
+  // corregimientoOtro: viene del texto de Tigo y no está en la lista, así que se deja escrito en "Otro".
+  const [corr, setCorr] = useState(inicial.corregimientoOtro ? OTRO : inicial.corregimiento || "");
+  const [otroDist, setOtroDist] = useState("");
+  const [otroCorr, setOtroCorr] = useState(inicial.corregimientoOtro || "");
+  const [casas, setCasas] = useState("");
   const provincias = useMemo(() => [...new Set(datos.filas.map((f) => f.provincia))].sort(), [datos]);
   const distritos = useMemo(() => [...new Set(datos.filas.filter((f) => f.provincia === prov).map((f) => f.distrito))].filter(Boolean).sort(), [datos, prov]);
   const corregs = useMemo(() => [...new Set(datos.filas.filter((f) => f.provincia === prov && f.distrito === dist).map((f) => f.corregimiento))].filter(Boolean).sort(), [datos, prov, dist]);
@@ -10069,7 +10070,11 @@ function ModalBarriosSinCoincidencia({ lista, ajustes, onAjustes, onGuardarObs, 
     const dis = normTexto(partes[0] || "");
     const cor = normTexto(partes[1] || "");
     const fila = dis ? datos.filas.find((f) => normTexto(f.distrito) === dis && (!cor || normTexto(f.corregimiento) === cor)) || datos.filas.find((f) => normTexto(f.distrito) === dis) : null;
-    return fila ? { provincia: fila.provincia, distrito: fila.distrito, corregimiento: cor && normTexto(fila.corregimiento) === cor ? fila.corregimiento : "" } : {};
+    if (!fila) return {};
+    const enLista = cor ? datos.filas.find((f) => f.provincia === fila.provincia && f.distrito === fila.distrito && normTexto(f.corregimiento) === cor) : null;
+    const base = { provincia: fila.provincia, distrito: fila.distrito };
+    if (enLista) return { ...base, corregimiento: enLista.corregimiento };
+    return cor ? { ...base, corregimientoOtro: String(partes[1] || "").toUpperCase() } : base;
   };
   const corregir = (it, f) => { onGuardarObs(it.c.id, corregirBarrioObservaciones(it.c.observaciones, f)); setAccion(null); };
   const agregar = (it, d) => {
