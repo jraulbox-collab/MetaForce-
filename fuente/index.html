@@ -7331,8 +7331,22 @@ function RevisionDiariaModal({ comentarios, onComentar, pendientes, total, permi
   );
 }
 
-// Días de venta de un período: todos los días del mes menos los domingos y menos los
-// últimos 2 días del mes. "transcurridos" incluye hoy si hoy es un día de venta.
+// Feriados nacionales de Panamá (días sin venta). Si el feriado cae domingo, el descanso
+// pasa al lunes y se anota el lunes. No incluye asuetos que decrete el gobierno ni fiestas
+// locales. Fuente: calendario oficial y Código de Trabajo (art. 46); revisar cada año.
+const FERIADOS_PANAMA = new Set([
+  // 2026
+  "2026-01-01", "2026-01-09", "2026-02-17", "2026-04-03", "2026-05-01",
+  "2026-11-03", "2026-11-28", "2026-12-08", "2026-12-21", "2026-12-25",
+  // 2027
+  "2027-01-01", "2027-02-09", "2027-03-26",
+  "2027-11-03", "2027-11-29", "2027-12-08", "2027-12-20",
+]);
+function claveFecha(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+// Días de venta de un período: todos los días del mes menos los domingos, los feriados y
+// los últimos 2 días del mes. "transcurridos" incluye hoy si hoy es un día de venta.
 function diasDeVentaPeriodo(periodoKey, hoy) {
   const { inicio, fin } = rangoCiclo(periodoKey);
   const ultimo = new Date(fin.getFullYear(), fin.getMonth(), fin.getDate() - 2);
@@ -7341,7 +7355,7 @@ function diasDeVentaPeriodo(periodoKey, hoy) {
   let total = 0;
   let transcurridos = 0;
   while (cursor <= ultimo) {
-    if (cursor.getDay() !== 0) {
+    if (cursor.getDay() !== 0 && !FERIADOS_PANAMA.has(claveFecha(cursor))) {
       total += 1;
       if (cursor <= h) transcurridos += 1;
     }
