@@ -2477,8 +2477,13 @@ function cicloAutomaticoHogar(fechaISO) {
   return d <= 13 ? 15 : d <= 19 ? 21 : 1;
 }
 // Si los 2 últimos ciclos automáticos (por fecha) fueron corregidos a mano, Tigo pudo cambiar su regla.
+// Solo cuentan los instalados en los últimos 14 días (así el aviso se apaga solo), y si dos
+// se instalaron el mismo día decide el que se registró último.
 function reglaCicloSospechosa(lista, fechaDe) {
-  const autos = (lista || []).filter((c) => c && (c.cicloAuto || c.cicloAutoCorregido)).sort((a, b) => String(fechaDe(b) || "").localeCompare(String(fechaDe(a) || "")));
+  const desde = addDays(fechaLocalISO(new Date()), -14);
+  const autos = (lista || [])
+    .filter((c) => c && (c.cicloAuto || c.cicloAutoCorregido) && String(fechaDe(c) || "") >= desde)
+    .sort((a, b) => String(fechaDe(b) || "").localeCompare(String(fechaDe(a) || "")) || String(b.creadoEn || "").localeCompare(String(a.creadoEn || "")));
   return autos.length >= 2 && !!autos[0].cicloAutoCorregido && !!autos[1].cicloAutoCorregido;
 }
 function cicloHogarEspera(c) {
