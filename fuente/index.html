@@ -3827,15 +3827,10 @@ function App() {
   }
   function volverA(destino) {
     if (destino === "comision") {
-      // Vuelve a la herramienta "Asegurar comisión" exactamente como la dejaste (marcados y posición).
+      // Vuelve a la pestaña "Asegurar comisión" exactamente como la dejaste (marcados y posición).
       memoriaCobros.retorno = true;
-      comisionRestaurar.current = true;
-      restaurarRef.current = scrollPorTab.current.dashboard || 0;
-      comisionPasoSimple.current = false;
-      navPop.current = true; // el paso de historial lo agregamos aquí, no el cambio de pestaña
-      try { window.history.pushState({ mf: true, tab: "dashboard", comision: true, clienteDetalleId: null, origenDetalle }, ""); } catch (e) {}
-      setTab("dashboard");
-      setComisionAbierta(true);
+      restaurarRef.current = scrollPorTab.current.comision || 0;
+      setTab("comision");
       return;
     }
     restaurarRef.current = scrollPorTab.current[destino] || 0;
@@ -3859,8 +3854,7 @@ function App() {
     function onPop(e) {
       const st = e.state;
       if (!st || !st.mf || !st.tab) return;
-      // La herramienta "Asegurar comisión" tiene su propio paso en el historial: atrás la cierra sola.
-      if (st.comision) { memoriaCobros.retorno = true; comisionRestaurar.current = true; comisionPasoSimple.current = true; setComisionAbierta(true); } else setComisionAbierta(false);
+      if (st.tab === "comision") memoriaCobros.retorno = true;
       if (st.tab === tabRef.current) return;
       if (tabRef.current === "nuevo" && JSON.stringify(formRefActual.current) !== formInicialRef.current) {
         if (!window.confirm("Tienes cambios sin guardar. ¿Salir de todos modos?")) {
@@ -4886,43 +4880,14 @@ function App() {
   const pospuestosActivos = Object.keys(pospuestos).filter((k) => estaPospuesto(k));
   // ---- Envío en cadena unificado (Cobros + Instalación + Ventas) ----
   // La cola se guarda en esta pestaña del navegador: si al volver de WhatsApp la app se recarga, sigue donde iba.
-  // Herramienta "Asegurar comisión" (antes vivía dentro de Mensajes): se abre a pantalla completa desde el Dashboard.
-  const [comisionAbierta, setComisionAbierta] = useState(false);
-  const comisionRef = useRef(null);
-  const comisionScroll = useRef(0);
-  const comisionRestaurar = useRef(false);
-  const comisionPasoSimple = useRef(true); // true: el paso de historial de la herramienta viene justo después del Dashboard
-  const cerrarComision = () => {
+  // "Asegurar comisión" es una pestaña más (antes se abría como ventana a pantalla completa).
+  const abrirComision = () => {
     memoriaCobros.rescateSeleccion = {};
-    let hayPaso = false;
-    try { hayPaso = !!(window.history.state && window.history.state.comision); } catch (e) {}
-    if (hayPaso && comisionPasoSimple.current) window.history.back();
-    else {
-      // El paso anterior del historial no es el Dashboard (vienes de una ficha): no se retrocede, solo se limpia este paso.
-      if (hayPaso) { try { window.history.replaceState({ mf: true, tab: "dashboard", clienteDetalleId: null, origenDetalle }, ""); } catch (e) {} }
-      setComisionAbierta(false);
-    }
+    navegarA("comision");
   };
-  const guardarScrollComision = () => { comisionScroll.current = comisionRef.current ? comisionRef.current.scrollTop : 0; };
   useEffect(() => {
-    if (!comisionAbierta) return;
-    memoriaCobros.retorno = false; // lo marcado ya se leyó al montar; la próxima apertura empieza limpia
-    if (comisionRestaurar.current) {
-      comisionRestaurar.current = false;
-      const y = comisionScroll.current;
-      requestAnimationFrame(() => { if (comisionRef.current) comisionRef.current.scrollTop = y; });
-    } else {
-      comisionScroll.current = 0;
-    }
-  }, [comisionAbierta]);
-  // Si te vas a otra pestaña (barra de abajo o botón atrás), la herramienta se cierra sola.
-  useEffect(() => { if (comisionAbierta && tab !== "dashboard") setComisionAbierta(false); }, [tab]);
-  useEffect(() => {
-    if (!comisionAbierta) return undefined;
-    const tecla = (ev) => { if (ev.key === "Escape") cerrarComision(); };
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
-  }, [comisionAbierta]);
+    if (tab === "comision") memoriaCobros.retorno = false; // lo marcado ya se leyó al montar; la próxima apertura empieza limpia
+  }, [tab]);
   const [cadena, setCadena] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem("mf-cadena") || "null"); } catch (e) { return null; }
   });
@@ -5189,13 +5154,8 @@ function App() {
     return [-1, -2].some((d) => { const l = fechaLimitePrimeraFactura(sumarMesClave(periodoActualApp, d)); return !!l && l >= h0; });
   })();
   function abrirComisionDesdeBarra() {
-    if (comisionAbierta) return;
-    navegarA("dashboard");
-    memoriaCobros.rescateSeleccion = {};
-    comisionRestaurar.current = false;
-    comisionPasoSimple.current = true;
-    try { window.history.pushState({ mf: true, tab: "dashboard", comision: true, clienteDetalleId: null, origenDetalle }, ""); } catch (e) {}
-    setComisionAbierta(true);
+    if (tab === "comision") { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    abrirComision();
   }
   function tocarPestana(key) {
     if (tab === key) {
@@ -5221,7 +5181,7 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
   const ORDEN_SWIPE = ["dashboard", "clientes", "alertas", "barrios"];
-  const TITULOS_TAB = { clientes: "Clientes", alertas: "Mensajes", precierre: "Precierre", historial: "Historial" };
+  const TITULOS_TAB = { clientes: "Clientes", alertas: "Mensajes", comision: "Asegurar comisión", precierre: "Precierre", historial: "Historial" };
   const NOMBRES_SWIPE = { dashboard: "Dashboard", clientes: "Clientes", alertas: "Mensajes", barrios: "Barrios" };
   const [pistaSwipe, setPistaSwipe] = useState(null);
   const pistaRef = useRef(null);
@@ -5493,12 +5453,13 @@ function App() {
             </div>
           )}
           <nav className="flex flex-col gap-1 px-3 pt-3 md:pt-0">
-            {navItems.map((item) => (
+            {[...navItems.slice(0, 3), ...(hayCicloRescate ? [{ key: "comision", label: "Comisión", icon: "moneda" }] : []), ...navItems.slice(3)].map((item) => (
               <div key={item.key} className="relative">
               <button
                 onClick={() => {
                   if (item.key === "nuevo" && !editingId) resetForm();
                   if (item.key === "clientes" && tab !== "clientes") setFiltrosClientes((prev) => (prev.modoVerTodos ? { ...prev, modoVerTodos: false, filtroEstado: "" } : prev));
+                  if (item.key === "comision") { if (tab !== "comision") abrirComision(); return; }
                   setTab(item.key);
                 } }
                 className={"mf-side-it" + (tab === item.key ? " on" : "")}
@@ -5885,7 +5846,7 @@ function App() {
             onIrACobros={() => { setSeccionMensajes("cobros"); setTab("alertas"); }}
             onIrAMensajes={() => { setSeccionMensajes("todos"); setTab("alertas"); }}
             msgHoy={conteoMsj}
-            onAbrirComision={() => { memoriaCobros.rescateSeleccion = {}; comisionRestaurar.current = false; comisionPasoSimple.current = true; try { window.history.pushState({ mf: true, tab: "dashboard", comision: true, clienteDetalleId: null, origenDetalle }, ""); } catch (e) {} setComisionAbierta(true); } }
+            onAbrirComision={abrirComision}
             onIrAVentas={() => { setSeccionMensajes("ventas"); setTab("alertas"); }}
             onAbrirBarrios={() => { setBarrioInicial(null); setBarriosVista(null); navegarA("barrios"); }}
             onAbrirZonas={() => { setBarrioInicial(null); setBarriosVista("zonas"); navegarA("barrios"); }}
@@ -5962,8 +5923,39 @@ function App() {
             onMarcarAbono={marcarAbonoInicial}
             onEnviarInfoInstalacion={enviarInfoInstalacion}
             onConfirmarCiclo={confirmarCicloHogar}
-            onAbrirComision={() => { navegarA("dashboard"); memoriaCobros.rescateSeleccion = {}; comisionRestaurar.current = false; comisionPasoSimple.current = true; try { window.history.pushState({ mf: true, tab: "dashboard", comision: true, clienteDetalleId: null, origenDetalle }, ""); } catch (e) {} setComisionAbierta(true); }}
+            onAbrirComision={abrirComision}
           />
+        )}
+        {tab === "comision" && (
+          <div className="max-w-3xl mx-auto">
+      <Dashboard comentarios={comentarios} onComentar={agregarComentario}
+        umbralProrrateo={umbralProrrateo}
+        vista="cobros"
+        stats={stats}
+        clientes={clientesActivos}
+        metas={metas}
+        onActualizarMeta={actualizarMeta}
+        convergencias={convergencias}
+        onNuevo={() => setMostrarSelectorNuevo(true)}
+        onActualizarEstadoFactura={actualizarEstadoFactura}
+        onCopiarSuscriptor={copySuscriptor}
+        copiedSubKey={copiedSubKey}
+        onDescartarCliente={cancelarCliente}
+        onConfirmarRescate={confirmarRescate}
+        onMarcarMovilPagada={(id) => editarConvergencia(id, { f1_estado: "pagada", f1_pagadaEn: new Date().toISOString() })}
+        onDesmarcarMovilPagada={(id) => editarConvergencia(id, { f1_estado: "", f1_pagadaEn: null })}
+        onMarcarCobro={marcarCobro} onCobroCampos={guardarCobroCampos}
+        onVerClientes={(payload) => {
+          setSaltarAMes({ ...payload, token: Date.now() });
+          navegarA("clientes");
+        } }
+        onVerCliente={(c) => {
+          setOrigenDetalle("comision");
+          setClienteDetalleId(c.id);
+          navegarA("detalle");
+        } }
+      />
+          </div>
         )}
         {tab === "barrios" && (
           <BarriosPantalla
@@ -6338,47 +6330,6 @@ function App() {
             setAutenticado(false);
           } }
         />
-      )}
-      {comisionAbierta && (
-        <div ref={comisionRef} className="fixed inset-0 overflow-y-auto" style={ { zIndex: 45, background: "#F3F6FB" } } role="dialog" aria-modal="true" aria-label="Asegurar comisión">
-          <div className="sticky top-0 flex items-center gap-3 px-4" style={ { zIndex: 30, minHeight: "calc(56px + env(safe-area-inset-top))", background: "#001E62", color: "#fff", paddingTop: "env(safe-area-inset-top)" } }>
-            <button type="button" onClick={cerrarComision} className="font-bold text-sm rounded-lg px-3" style={ { minHeight: 40, background: "#fff", color: "#001E62" } }>← Volver</button>
-            <span className="font-bold text-base">💰 Asegurar comisión</span>
-          </div>
-          <div className="max-w-3xl mx-auto px-4 pt-4 pb-24">
-      <Dashboard comentarios={comentarios} onComentar={agregarComentario}
-        umbralProrrateo={umbralProrrateo}
-        vista="cobros"
-        stats={stats}
-        clientes={clientesActivos}
-        metas={metas}
-        onActualizarMeta={actualizarMeta}
-        convergencias={convergencias}
-        onNuevo={() => setMostrarSelectorNuevo(true)}
-        onActualizarEstadoFactura={actualizarEstadoFactura}
-        onCopiarSuscriptor={copySuscriptor}
-        copiedSubKey={copiedSubKey}
-        onDescartarCliente={cancelarCliente}
-        onConfirmarRescate={confirmarRescate}
-        onMarcarMovilPagada={(id) => editarConvergencia(id, { f1_estado: "pagada", f1_pagadaEn: new Date().toISOString() })}
-        onDesmarcarMovilPagada={(id) => editarConvergencia(id, { f1_estado: "", f1_pagadaEn: null })}
-        onMarcarCobro={marcarCobro} onCobroCampos={guardarCobroCampos}
-        onVerClientes={(payload) => {
-          guardarScrollComision();
-          setComisionAbierta(false);
-          setSaltarAMes({ ...payload, token: Date.now() });
-          navegarA("clientes");
-        } }
-        onVerCliente={(c) => {
-          guardarScrollComision();
-          setComisionAbierta(false);
-          setOrigenDetalle("comision");
-          setClienteDetalleId(c.id);
-          navegarA("detalle");
-        } }
-      />
-          </div>
-        </div>
       )}
       <input
         type="file"
@@ -11631,17 +11582,17 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
   useEffect(() => {
     if (vista !== "cobros") return;
     const marca = marcaResumen.current;
-    const caja = marca && marca.closest('[aria-label="Asegurar comisión"]');
-    if (!caja) return;
+    const fija = marca && marca.nextElementSibling; // la caja de anillos pegada arriba
+    if (!fija) return;
     const alBajar = () => {
-      const barra = caja.firstElementChild;
       const h = altoAnillos.current;
-      if (!barra || !h || !marcaResumen.current) return;
-      const pasado = barra.getBoundingClientRect().bottom - marcaResumen.current.getBoundingClientRect().top;
+      if (!h || !marcaResumen.current) return;
+      const tope = parseFloat(getComputedStyle(fija).top) || 0;
+      const pasado = tope - marcaResumen.current.getBoundingClientRect().top;
       setResumenCorto((v) => (v ? pasado > h - 8 : pasado > h + 8));
     };
-    caja.addEventListener("scroll", alBajar, { passive: true });
-    return () => caja.removeEventListener("scroll", alBajar);
+    window.addEventListener("scroll", alBajar, { passive: true });
+    return () => window.removeEventListener("scroll", alBajar);
   });
   React.useLayoutEffect(() => {
     if (!resumenCorto && anillosRef.current) altoAnillos.current = Math.max(0, anillosRef.current.offsetHeight - 20 + (lineaDiasRef.current ? lineaDiasRef.current.offsetHeight + 6 : 0));
@@ -13044,7 +12995,7 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
               ) : (
                 <>
               <div ref={marcaResumen} />
-              <div style={ { position: "sticky", top: vista === "cobros" ? "calc(56px + env(safe-area-inset-top))" : 0, zIndex: 29, background: "#fff", borderBottom: "2px solid #001E62", borderRadius: "0 0 20px 20px", boxShadow: "0 8px 24px rgba(0,30,98,.22)", padding: "10px 16px 10px", margin: "-16px -16px 12px", maxHeight: "65vh", overflowY: "auto" } }>
+              <div style={ { position: "sticky", top: vista === "cobros" ? "env(safe-area-inset-top)" : 0, zIndex: 29, background: "#fff", borderBottom: "2px solid #001E62", borderRadius: "0 0 20px 20px", boxShadow: "0 8px 24px rgba(0,30,98,.22)", padding: "10px 16px 10px", margin: "-16px -16px 12px", maxHeight: "65vh", overflowY: "auto" } }>
                 {(() => {
                   const nPendB = enRiesgoHoy.length;
                   const limB = fechaLimitePrimeraFactura(periodoRescateActivo);
