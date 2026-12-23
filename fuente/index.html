@@ -2185,6 +2185,16 @@ function fraseVencimiento(dias) {
 
 function textoD1(c, n) {
   const nombre = primerNombre(c);
+  if (n === 1 && c._plazos) {
+    return `Hola ${nombre}, le habla José Severino de Tigo Panamá, sobre su *primera factura*.
+
+Ya salió su factura. Le recomiendo pagarla completa a más tardar el *${fmtFechaConDia(c._plazos.p1)}*, para dejar su cuenta al día.
+🔢 N° de suscriptor: *${c.numeroSuscriptor}*
+
+${bloquePagoHogar()}
+
+Una vez realizado el pago, compárteme el comprobante para validar el ingreso.`;
+  }
   if (n === 1) {
     const finProrrateo = addDays(c.fecha1raFactura, -1);
     return `Hola ${nombre}, le saluda José Severino de Tigo Panamá, sobre su *primera factura*.
@@ -2211,15 +2221,11 @@ Una vez realizado el pago, por favor compárteme el comprobante para validar que
 function textoT15(c, n) {
   const nombre = primerNombre(c);
   const dias = daysFromToday(c._venc);
-  if (n === 1 && c._pagarAntes) {
-    return `Hola ${nombre}, le habla José Severino de Tigo Panamá, sobre su *primera factura*.
-
-Le recuerdo pagarla completa a más tardar el *${fmtFechaConDia(c._pagarAntes)}*.
+  if (n === 1 && c._plazos) {
+    return `Hola ${nombre}, le recuerdo pagar su primera factura completa a más tardar el *${fmtFechaConDia(c._plazos.p1)}*, para dejar su cuenta al día.
 🔢 N° de suscriptor: *${c.numeroSuscriptor}*
 
-${bloquePagoHogar()}
-
-Una vez realizado el pago, compárteme el comprobante para validar el ingreso. Cualquier consulta sobre su plan, con gusto le ayudo.`;
+Cuando pague, compárteme el comprobante. Quedo atento si necesita ayuda.`;
   }
   if (n === 1) {
     return `Hola ${nombre}, le habla José Severino de Tigo Panamá, sobre su *primera factura*.
@@ -2268,17 +2274,15 @@ Le recuerdo que el último día para pagar su primera factura es el *${fmtFechaL
 
 Puede pagar con su número de suscriptor *${c.numeroSuscriptor}*. Cuando pague, me envía el comprobante para confirmárselo. Cualquier duda o si necesita ayuda, quedo atento.`;
   }
-  if (n === 1 && c._pagarAntes) {
-    return `Hola ${nombre}, le habla José Severino de Tigo Panamá, sobre su *primera factura*.
-
-Le recuerdo que el último día para pagarla completa es el *${fmtFechaConDia(c._pagarAntes)}*.
+  if (n === 1 && c._plazos) {
+    return `Hola ${nombre}, le recuerdo que el último día para pagar su primera factura completa es el *${fmtFechaConDia(c._plazos.p2)}*.
 🔢 N° de suscriptor: *${c.numeroSuscriptor}*
-
-Le recomiendo realizar el pago a tiempo para evitar la suspensión del servicio.
 
 ${bloquePagoHogar()}
 
-Una vez realizado el pago, compárteme el comprobante para validar el ingreso. Quedo atento si necesita ayuda.`;
+Le agradezco que lo deje listo antes de esa fecha para que su cuenta quede al día.
+
+Una vez realizado el pago, compárteme el comprobante.`;
   }
   if (n === 1) {
     return `Hola ${nombre}, le habla José Severino de Tigo Panamá, sobre su *primera factura*.
@@ -2419,15 +2423,17 @@ function esEsquemaEspecial(c, umbralProrrateo) {
   if (!c || !c.fechaInstalacion || c.fechaInstalacion < "2026-09-01" || c.cancelado || c.penalizado) return false;
   if (!esProrrateoAlto(c, umbralProrrateo)) return false;
   const venc = vencimientoPrimeraFacturaHogar(c);
-  const lim = fechaLimitePrimeraFactura(periodoDelCliente(c));
-  if (!venc || !lim) return false;
-  return venc >= fechaLocalISO(lim);
+  const per = periodoDelCliente(c);
+  if (!venc || !per) return false;
+  // Desde 5 días antes del mes límite (no depende del día límite que editas a mano).
+  return venc >= addDays(sumarMesClave(per, 2) + "-01", -5);
 }
 // Prorrateo BAJO cuya 1ra factura vence en el mes límite de comisión (o en los últimos 5 días del mes
 // anterior): como el cliente tendría que pagar la factura COMPLETA, no se le da el vencimiento de Tigo
-// sino la última quincena (30 o fin de mes, o el viernes anterior) del mes anterior al mes límite.
-// No depende del día límite que editas a mano. Si esa quincena ya pasó, usa el día antes del límite.
-function fechaPagarAntesDelTope(c, umbralProrrateo) {
+// sino DOS plazos cortos en el mes anterior al mes límite: la quincena del 15 y la del 30 (o fin de mes;
+// si caen en fin de semana, el viernes anterior). No depende del día límite que editas a mano.
+// Si el último plazo ya pasó y tu tope todavía no, usa el día antes del tope.
+function plazosPagarAntes(c, umbralProrrateo) {
   if (!c || !c.fechaInstalacion || c.fechaInstalacion < "2026-09-01" || c.cancelado || c.penalizado) return null;
   if (esProrrateoAlto(c, umbralProrrateo)) return null;
   const venc = vencimientoPrimeraFacturaHogar(c);
@@ -2435,11 +2441,14 @@ function fechaPagarAntesDelTope(c, umbralProrrateo) {
   if (!venc || !per) return null;
   if (venc < addDays(sumarMesClave(per, 2) + "-01", -5)) return null;
   const q = quincenasDesde(sumarMesClave(per, 1) + "-01", 1);
-  const quincena = q[q.length - 1];
-  if (daysFromToday(quincena) >= 0) return quincena;
-  const lim = fechaLimitePrimeraFactura(per);
-  const antesLim = lim ? addDays(fechaLocalISO(lim), -1) : null;
-  return antesLim && daysFromToday(antesLim) >= 0 ? antesLim : quincena;
+  const p1 = q[0];
+  let p2 = q[q.length - 1];
+  if (daysFromToday(p2) < 0) {
+    const lim = fechaLimitePrimeraFactura(per);
+    const antesLim = lim ? addDays(fechaLocalISO(lim), -1) : null;
+    if (antesLim && daysFromToday(antesLim) >= 0) p2 = antesLim;
+  }
+  return { p1, p2 };
 }
 // Ciclo de hogar por confirmar en Tigo: clientes instalados desde octubre que aún no lo confirmas.
 // Los que se instalan desde FECHA_INICIO_ESPERA_CICLO además dejan sus mensajes en espera.
@@ -2553,8 +2562,7 @@ function calcularFacturas(cliente, umbralProrrateo) {
     // factura lista y el aviso de 15 días, reciben los avisos de la otra mitad (más abajo).
     const especial = n === 1 && !cliente.cancelado && esEsquemaEspecial(cliente, umbralProrrateo);
     // Prorrateo bajo con vencimiento tarde: se pide pagar la factura completa antes de la quincena.
-    const pagarAntes = n === 1 && !especial ? fechaPagarAntesDelTope(cliente, umbralProrrateo) : null;
-    const refAviso = pagarAntes || vencimiento;
+    const plazos = n === 1 && !especial ? plazosPagarAntes(cliente, umbralProrrateo) : null;
     // Clientes nuevos con ciclo sin confirmar: sus mensajes esperan hasta que lo confirmes en Tigo.
     const espera = cicloHogarEspera(cliente);
     const tiposParaEstaFactura = cliente.cancelado || n === 4 ? [] : n === 1 ? (especial ? MILESTONE_TYPES.filter((mt) => mt.type === "t3") : MILESTONE_TYPES.filter((mt) => mt.type !== "d3")) : MILESTONE_TYPES.filter((mt) => mt.type === "d3");
@@ -2563,13 +2571,16 @@ function calcularFacturas(cliente, umbralProrrateo) {
       const triggerDate =
         mt.type === "d1" ? addDays(generada, 1) :
         mt.type === "d3" ? addDays(generada, 3) :
-        mt.type === "t15" ? addDays(refAviso, -15) :
-        addDays(refAviso, -3);
+        mt.type === "t15" ? (plazos ? addDays(plazos.p1, -3) : addDays(vencimiento, -15)) :
+        (plazos ? addDays(plazos.p2, -3) : addDays(vencimiento, -3));
       // Recordatorio de las facturas 2 y 3: no sale si ya se mandó el aviso anterior de 3 días antes ni si ya venció.
       const enviado = !!cliente[key] || (mt.type === "d3" && !!cliente[`f${n}_t3`]);
-      const pendienteHoy = daysFromToday(triggerDate) <= 0 && !enviado && !espera && (mt.type !== "d3" || daysFromToday(vencimiento) >= 0);
-      const texto = mt.getTexto({ ...cliente, _venc: vencimiento, _pagarAntes: pagarAntes, plan: planLabelMensaje(cliente) }, n);
-      return { ...mt, key, n, triggerDate, enviado, pendienteHoy, texto };
+      // Con dos plazos: un aviso cuyo plazo ya pasó no sale (el del 15 deja de tener sentido pasado el 15).
+      const plazoVigente = !plazos || daysFromToday(mt.type === "t3" ? plazos.p2 : plazos.p1) >= 0;
+      const pendienteHoy = daysFromToday(triggerDate) <= 0 && !enviado && !espera && plazoVigente && (mt.type !== "d3" || daysFromToday(vencimiento) >= 0);
+      const texto = mt.getTexto({ ...cliente, _venc: vencimiento, _plazos: plazos, plan: planLabelMensaje(cliente) }, n);
+      const rotulo = plazos && mt.type === "t15" ? { label: "Recordatorio del plazo" } : plazos && mt.type === "t3" ? { label: "Último plazo" } : {};
+      return { ...mt, ...rotulo, key, n, triggerDate, enviado, pendienteHoy, texto };
     });
 
     // Esquema especial, solo 1ra factura: bienvenida a los 5 días de instalar, recordatorio 3 días
