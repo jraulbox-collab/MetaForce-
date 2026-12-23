@@ -134,10 +134,13 @@
   .mf-claro [style*="1px solid rgba(255, 255, 255"], .mf-claro [style*="1.5px solid rgba(255, 255, 255"] { border-color: rgba(0, 30, 98, 0.25) !important; }
   .mf-claro [style*="dashed rgb(255, 255, 255)"], .mf-claro [style*="solid rgb(255, 255, 255)"] { border-color: #001E62 !important; }
   .mf-claro [style*="background: rgb(255, 255, 255)"] { background: #001E62 !important; color: #fff !important; }
-  .mf-avisos { background: #FFF3DC !important; color: #001E62 !important; border: 1px solid #E0B800; }
-  .mf-avisos [style*="color: rgb(255, 255, 255)"], .mf-avisos [style*="color:#fff"] { color: #001E62 !important; }
-  .mf-avisos [style*="rgb(185, 196, 224)"] { color: #7A4A12 !important; }
-  .mf-avisos [style*="rgba(255, 255, 255, 0.18)"], .mf-avisos [style*="border-top"] { border-color: rgba(180,83,9,0.22) !important; }
+  .mf-avisos, .mf-instalar { background: #EEF3FB !important; color: #001E62 !important; border: 1px solid #C9DBF3; }
+  .mf-avisos [style*="color: rgb(255, 255, 255)"], .mf-avisos [style*="color:#fff"], .mf-instalar [style*="color: rgb(255, 255, 255)"], .mf-instalar [style*="color:#fff"] { color: #001E62 !important; }
+  .mf-avisos [style*="rgb(185, 196, 224)"], .mf-instalar [style*="rgb(185, 196, 224)"] { color: #5A6680 !important; }
+  .mf-avisos [style*="rgba(255, 255, 255, 0.18)"], .mf-avisos [style*="border-top"], .mf-instalar [style*="rgba(255, 255, 255, 0.18)"] { border-color: rgba(0,30,98,0.12) !important; }
+  .mf-avisos.mf-urgente { background: #FFF3DC !important; border-color: #E0B800; }
+  .mf-avisos.mf-urgente [style*="rgb(185, 196, 224)"] { color: #7A4A12 !important; }
+  .mf-avisos.mf-urgente [style*="rgba(255, 255, 255, 0.18)"], .mf-avisos.mf-urgente [style*="border-top"] { border-color: rgba(180,83,9,0.22) !important; }
 </style>
 </head>
 <body>
@@ -9902,6 +9905,18 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
 
 // Línea del bloque azul de notificaciones: abonos iniciales pendientes. Al tocarla lleva a
 // Clientes con el filtro "Falta abono" para marcarlos allí.
+// Botón-texto al final de cada línea de aviso: dice qué se hace al tocarla.
+function AccionAviso({ texto }) {
+  return (
+    <span className="shrink-0 inline-flex items-center gap-1 rounded-lg text-xs font-extrabold" style={ { border: "1.5px solid currentColor", padding: "0 10px", minHeight: 32 } }>
+      {texto} <span aria-hidden="true">›</span>
+    </span>
+  );
+}
+// Etiqueta con texto (no solo color) para lo que corre contra el reloj.
+function EtiquetaUrgente() {
+  return <span className="inline-block align-middle rounded text-[10px] font-extrabold uppercase" style={ { marginLeft: 8, padding: "1px 6px", background: "#B45309", color: "#fff", letterSpacing: ".04em" } }>⚠ urgente</span>;
+}
 function LineaAbonoPendiente({ clientes, conSeparador, onVer }) {
   const ahora = useAhoraMin();
   const lista = clientes
@@ -9926,12 +9941,12 @@ function LineaAbonoPendiente({ clientes, conSeparador, onVer }) {
       className="w-full text-left flex items-center gap-3 px-4 py-3"
       style={ { background: "transparent", color: "#fff", border: 0, borderTop: conSeparador ? "1px solid rgba(255,255,255,.25)" : 0 } }
     >
-      <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">⚠</span>
+      <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">{i.nivel === "normal" ? "🕑" : "⚠"}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold">{lista.length} {lista.length === 1 ? "abono pendiente" : "abonos pendientes"}</span>
+        <span className="block text-sm font-bold">{lista.length} {lista.length === 1 ? "abono pendiente" : "abonos pendientes"}{i.nivel !== "normal" && <EtiquetaUrgente />}</span>
         <span className="block text-xs mt-0.5" style={ { color: "#B9C4E0" } }>{detalle}</span>
       </span>
-      <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">›</span>
+      <AccionAviso texto="Revisar" />
     </button>
   );
 }
@@ -10053,10 +10068,10 @@ function LineaBarrioSinCoincidencia({ lista, conSeparador, onVer }) {
     >
       <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">📍</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold">⚠ {lista.length} {lista.length === 1 ? "cliente con barrio que no existe" : "clientes con barrio que no existe"}</span>
+        <span className="block text-sm font-bold">{lista.length} {lista.length === 1 ? "cliente con barrio que no existe" : "clientes con barrio que no existe"}</span>
         <span className="block text-xs mt-0.5" style={ { color: "#B9C4E0" } }>{tituloEs(primero.c.nombre || "")} · “{tituloEs(primero.b.barrio)}”</span>
       </span>
-      <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">›</span>
+      <AccionAviso texto="Resolver" />
     </button>
   );
 }
@@ -10144,7 +10159,7 @@ function LineaInfoInstalacionPendiente({ clientes, conSeparador, onVer }) {
         <span className="block text-sm font-bold">{lista.length} {lista.length === 1 ? "cliente sin info de instalación" : "clientes sin info de instalación"}</span>
         <span className="block text-xs mt-0.5" style={ { color: "#B9C4E0" } }>Más urgente: {tituloEs(primero.nombre || "")} · {cuando}</span>
       </span>
-      <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">›</span>
+      <AccionAviso texto="Enviar" />
     </button>
   );
 }
@@ -10174,10 +10189,10 @@ function LineaMatchPendiente({ convergencias, conSeparador, onVer }) {
     >
       <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">{vencidos.length > 0 ? "⚠" : "⏳"}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold">{titulo}</span>
+        <span className="block text-sm font-bold">{titulo}{vencidos.length > 0 && <EtiquetaUrgente />}</span>
         <span className="block text-xs mt-0.5" style={ { color: "#B9C4E0" } }>{detalle}</span>
       </span>
-      <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">›</span>
+      <AccionAviso texto={vencidos.length > 0 ? "Reenviar" : "Revisar"} />
     </button>
   );
 }
@@ -10320,7 +10335,7 @@ function PanelPorInstalar({ porInstalar, onMarcarInstalado, onReprogramar, onCop
             {enTarjeta ? <span className="block text-sm font-bold">Por instalar · {porInstalar.length}</span> : "Por instalar · " + porInstalar.length}
             {enTarjeta ? (
               <>
-                {g.vencidas.length > 0 ? <span className="block text-xs font-extrabold mt-0.5" style={ { color: "#FFD28A" } }>⚠ {g.vencidas.length} {g.vencidas.length === 1 ? "vencida" : "vencidas"} · confirma si ya se instalaron</span> : null}
+                {g.vencidas.length > 0 ? <span className="block text-xs font-extrabold mt-0.5" style={ { color: "#B45309" } }>⚠ {g.vencidas.length} {g.vencidas.length === 1 ? "vencida" : "vencidas"} · confirma si ya se instalaron</span> : null}
                 {lineaProximo ? <span className="block text-xs font-semibold mt-0.5" style={ { color: "#fff", overflowWrap: "anywhere" } }>{lineaProximo}</span> : null}
                 {resumenTarjeta.filter((x) => !x.startsWith("⚠")).length > 0 ? <span className="block text-xs font-normal mt-0.5" style={ { color: "#B9C4E0" } }>{resumenTarjeta.filter((x) => !x.startsWith("⚠")).join(" · ")}</span> : null}
               </>
@@ -13326,21 +13341,27 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
           hayVisita ? "visita" : null,
         ].filter(Boolean);
         const resumenTxt = resumenAvisos.slice(0, 2).join(" · ") + (resumenAvisos.length > 2 ? " · +" + (resumenAvisos.length - 2) : "");
-        const hayUrgente = matchVencido;
+        const abonoUrgente = hayAbono && clientes.filter(abonoPendiente).some((c) => infoPlazoAbono(c, Date.now()).nivel !== "normal");
+        const hayUrgente = matchVencido || abonoUrgente;
+        // Orden por importancia; sepDe(k) dice si arriba de la línea k hay otra línea (para la raya).
+        const flagsAv = { mv: matchVencido, ab: hayAbono, inf: hayInfo, mt: hayMatch && !matchVencido, br: hayBarrioSin, ci: hayCiclo || hayCicloHogar, rg: hayReglaCiclo, vi: hayVisita };
+        const ordenAv = ["mv", "ab", "inf", "mt", "br", "ci", "rg", "vi"];
+        const sepDe = (k) => ordenAv.slice(0, ordenAv.indexOf(k)).some((x) => flagsAv[x]);
         return (
-          <div className="mb-4 rounded-xl overflow-hidden mf-avisos" style={ { background: "#FFF3DC", color: "#001E62" } }>
-            {nAvisos > 0 && (
+          <>
+          {nAvisos > 0 && (
+          <div className={"mb-4 rounded-xl overflow-hidden mf-avisos" + (hayUrgente ? " mf-urgente" : "")} style={ { background: hayUrgente ? "#FFF3DC" : "#EEF3FB", color: "#001E62" } }>
             <>
             <button
               type="button"
               onClick={() => setAvisosAbiertos((v) => !v)}
               aria-expanded={avisosAbiertos}
               className="w-full text-left flex items-center gap-2 px-3"
-              style={ { background: "#FFD100", color: "#001E62", border: 0, minHeight: 40, borderBottom: avisosAbiertos || hayPorInst ? "1px solid #E0B800" : 0 } }
+              style={ { background: hayUrgente ? "#FFD100" : "#DCE8F8", color: "#001E62", border: 0, minHeight: 40, borderBottom: avisosAbiertos ? (hayUrgente ? "1px solid #E0B800" : "1px solid #C9DBF3") : 0 } }
             >
               <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">🔔</span>
               <span className="min-w-0 flex-1 truncate text-sm">
-                <b>{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}</b>{hayUrgente && <b style={ { marginLeft: 6 } }><span className="mf-av-punto">●</span> urgente</b>}{!avisosAbiertos && <span className="font-semibold"> · {resumenTxt}</span>}
+                <b>{nAvisos === 1 ? "1 aviso" : nAvisos + " avisos"}</b>{hayUrgente && <b style={ { marginLeft: 6 } }><span className="mf-av-punto">●</span> ⚠ urgente</b>}{!avisosAbiertos && <span className="font-semibold"> · {resumenTxt}</span>}
               </span>
               <span className="shrink-0 text-xs font-bold flex items-center gap-1" style={ { color: "#001E62" } }>{avisosAbiertos ? "Cerrar" : "Ver"}<span className="mf-av-flecha" style={ { display: "inline-block", transition: "transform .25s ease", transform: avisosAbiertos ? "rotate(180deg)" : "none" } }>▼</span></span>
             </button>
@@ -13349,42 +13370,42 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
             {hayAbono && (
               <LineaAbonoPendiente
                 clientes={clientes}
-                conSeparador={hayArriba || matchVencido}
+                conSeparador={sepDe("ab")}
                 onVer={() => onVerClientes({ chipGrupo: "faltaAbono", todosLosMeses: true })}
               />
             )}
             {hayInfo && (
               <LineaInfoInstalacionPendiente
                 clientes={clientes}
-                conSeparador={hayArriba || matchVencido || hayAbono}
+                conSeparador={sepDe("inf")}
                 onVer={() => onVerClientes({ chipGrupo: "faltaInfo", todosLosMeses: true })}
               />
             )}
+            {!matchVencido && lineaMatch(sepDe("mt"))}
             {hayBarrioSin && (
               <LineaBarrioSinCoincidencia
                 lista={listaBarriosSin}
-                conSeparador={hayArriba || matchVencido || hayAbono || hayInfo}
+                conSeparador={sepDe("br")}
                 onVer={() => setBarriosSinModal(true)}
               />
             )}
-            {!matchVencido && lineaMatch(hayArriba || hayAbono || hayInfo || hayBarrioSin)}
             {(hayCiclo || hayCicloHogar) && (
               <button
                 type="button"
                 onClick={() => onVerClientes({ ciclosPendientes: true, todosLosMeses: true })}
                 className="w-full text-left flex items-center gap-3 px-4 py-3"
-                style={ { background: "transparent", color: "#fff", border: 0, borderTop: (hayArriba || hayAbono || hayInfo || hayMatch) ? "1px solid rgba(255,255,255,.18)" : 0 } }
+                style={ { background: "transparent", color: "#fff", border: 0, borderTop: sepDe("ci") ? "1px solid rgba(255,255,255,.18)" : 0 } }
               >
                 <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">🔄</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold">{sinCiclo.length + sinCicloHogar.length} {sinCiclo.length + sinCicloHogar.length === 1 ? "ciclo por confirmar" : "ciclos por confirmar"}</span>
                   <span className="block text-xs mt-0.5" style={ { color: "#B9C4E0" } }>{[sinCicloHogar.length ? sinCicloHogar.length + " Hogar" : "", sinCiclo.length ? sinCiclo.length + " Móvil" : ""].filter(Boolean).join(" · ")} · revísalo en Tigo</span>
                 </span>
-                <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">›</span>
+                <AccionAviso texto="Revisar" />
               </button>
             )}
             {hayReglaCiclo && (
-              <div className="w-full flex items-center gap-3 px-4 py-3" style={ { borderTop: (hayArriba || hayAbono || hayInfo || hayMatch || hayCiclo || hayCicloHogar) ? "1px solid rgba(255,255,255,.18)" : 0, color: "#fff" } }>
+              <div className="w-full flex items-center gap-3 px-4 py-3" style={ { borderTop: sepDe("rg") ? "1px solid rgba(255,255,255,.18)" : 0, color: "#fff" } }>
                 <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">⚠️</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold">Corregiste 2 ciclos automáticos seguidos</span>
@@ -13397,24 +13418,26 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
                 type="button"
                 onClick={onReportarVisita}
                 className="w-full text-left flex items-center gap-3 px-4 py-3"
-                style={ { background: "transparent", color: "#fff", border: 0, borderTop: (hayArriba || hayAbono || hayInfo || hayMatch || hayCiclo || hayCicloHogar) ? "1px solid rgba(255,255,255,.18)" : 0 } }
+                style={ { background: "transparent", color: "#fff", border: 0, borderTop: sepDe("vi") ? "1px solid rgba(255,255,255,.18)" : 0 } }
               >
                 <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">🧭</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold">{visitasPend.length === 1 ? "Hoy vas a " + visitasPend[0].barrio : visitasPend.length + " barrios en tu recorrido"}</span>
                   <span className="block text-xs mt-0.5" style={ { color: "#B9C4E0" } }>Agrega prospectos y toca Terminé al salir</span>
                 </span>
-                <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">›</span>
+                <AccionAviso texto="Abrir" />
               </button>
             )}
             </></div></div>
             </>
-            )}
-            {/* Por instalar queda siempre a la vista, aunque los avisos estén cerrados. */}
-            {hayPorInst && (
+          </div>
+          )}
+          {/* Por instalar es tu lista de trabajo: tarjeta propia, siempre a la vista. */}
+          {hayPorInst && (
+            <div className="mb-4 rounded-xl overflow-hidden mf-instalar" style={ { background: "#EEF3FB", color: "#001E62" } }>
               <PanelPorInstalar
                 enTarjeta
-                conSeparador={avisosAbiertos && nAvisos > 0}
+                conSeparador={false}
                 porInstalar={listaPorInstalar}
                 onMarcarInstalado={onMarcarInstalado}
                 onReprogramar={onReprogramarInstalacion}
@@ -13422,8 +13445,9 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
                 copiedKey={copiedKey}
                 onVerCliente={onVerCliente}
               />
-            )}
-          </div>
+            </div>
+          )}
+          </>
         );
       })()}
       {noCuentanComision > 0 && (
