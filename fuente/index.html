@@ -9674,19 +9674,20 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
   // Escalera de escalones: los 8 tramos sobre una barra que se llena hasta tu % de clientes.
   // ✓ = ya lo pasaste, ● = estás aquí, → (borde punteado) = el siguiente.
   const posEsc = (v) => Math.max(0, Math.min(100, ((v - MINIMO_COBRO) / (145 - MINIMO_COBRO)) * 100));
+  const selMin = escSel != null ? escSel : tramoSig ? tramoSig.min : tramoActual ? tramoActual.min : null;
   const escalera = (
-    <div style={ { position: "relative", height: 52, margin: "2px 12px 0" } } role="img" aria-label={"Escalera de escalones. Llevas " + pc.toFixed(1) + " por ciento de clientes."}>
-      <div style={ { position: "absolute", left: 0, right: 0, top: 21, height: 8, borderRadius: 4, background: C.cell } } />
-      <div style={ { position: "absolute", left: 0, top: 21, height: 8, borderRadius: 4, background: C.navy, width: posEsc(pc) + "%" } } />
+    <div style={ { position: "relative", height: 62, margin: "2px 12px 0" } } role="img" aria-label={"Escalera de escalones. Llevas " + pc.toFixed(1) + " por ciento de clientes."}>
+      <div style={ { position: "absolute", left: 0, right: 0, top: 24, height: 8, borderRadius: 4, background: C.cell } } />
+      <div style={ { position: "absolute", left: 0, top: 24, height: 8, borderRadius: 4, background: C.navy, width: posEsc(pc) + "%" } } />
       {TABLA_POSICION_NUEVA.map((t) => {
         const lograda = pc + 1e-9 >= t.min;
         const esAct = tramoActual && t.min === tramoActual.min;
         const esSig = tramoSig && t.min === tramoSig.min;
         return (
-          <button type="button" key={t.min} onClick={() => setEscSel(escSel === t.min ? null : t.min)} aria-pressed={escSel === t.min} aria-label={"Escalón " + t.min + " por ciento, " + abrev(t.monto) + ". Toca para ver qué te falta."} style={ { position: "absolute", top: 0, width: 44, marginLeft: -22, padding: "0 0 2px", textAlign: "center", left: posEsc(t.min) + "%", background: escSel === t.min ? "#fff" : "transparent", border: escSel === t.min ? "2px solid " + C.blue : "2px solid transparent", borderRadius: 10, cursor: "pointer", font: "inherit", color: "inherit" } }>
-            <div style={ { fontSize: 10, fontWeight: 700, color: C.mu, height: 14, lineHeight: "14px" } }>{t.max === Infinity ? t.min + "+" : t.min}</div>
+          <button type="button" key={t.min} onClick={() => setEscSel(t.min)} aria-pressed={selMin === t.min} aria-label={"Escalón " + t.min + " por ciento, " + abrev(t.monto) + ". Toca para ver qué te falta."} style={ { position: "absolute", top: 0, width: 44, marginLeft: -22, padding: "0 0 2px", textAlign: "center", left: posEsc(t.min) + "%", background: selMin === t.min ? "#fff" : "transparent", border: selMin === t.min ? "2px solid " + C.blue : "2px solid transparent", borderRadius: 10, cursor: "pointer", font: "inherit", color: "inherit" } }>
+            <div style={ { fontSize: 12, fontWeight: 700, color: C.mu, height: 16, lineHeight: "16px" } }>{t.max === Infinity ? t.min + "+" : t.min}</div>
             <div style={ { width: 16, height: 16, boxSizing: "border-box", borderRadius: "50%", margin: "3px auto 0", border: "2px " + (esSig ? "dashed " + C.blue : "solid " + C.navy), background: lograda ? C.navy : "#fff", color: "#fff", fontSize: 9, lineHeight: "12px", fontWeight: 700 } }>{esAct ? "●" : lograda ? "✓" : ""}</div>
-            <div style={ { fontSize: 10, fontWeight: 700, color: esSig ? C.blue : C.navy, marginTop: 4, whiteSpace: "nowrap" } }>{abrev(t.monto)}{esSig ? " →" : ""}</div>
+            <div style={ { fontSize: 12, fontWeight: 700, color: esSig ? C.blue : C.navy, marginTop: 4, whiteSpace: "nowrap" } }>{abrev(t.monto)}</div>
           </button>
         );
       })}
@@ -9694,7 +9695,7 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
   );
   // Texto del escalón tocado: cuántos clientes (Hogar o Móvil) faltan para llegar ahí.
   let textoEscalon = null;
-  const tSel = escSel != null ? TABLA_POSICION_NUEVA.find((t) => t.min === escSel) : null;
+  const tSel = selMin != null ? TABLA_POSICION_NUEVA.find((t) => t.min === selMin) : null;
   if (tSel) {
     const etq = tSel.max === Infinity ? tSel.min + "+" : String(tSel.min);
     const montoAct = tramoActual ? tramoActual.monto : 0;
@@ -9726,11 +9727,6 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
     let textoConsejo = null;
   if (cv && cv.tope) {
     textoConsejo = "Estás en el tope de clientes. Ahora suman los ingresos: vende planes de más valor.";
-  } else if (fv) {
-    const partes = [];
-    if (fv.hogar) partes.push(fv.hogar + " Hogar (+" + fmtMiles(fv.ganaHogar, 0) + ")");
-    if (fv.movil) partes.push(fv.movil + " Móvil (+" + fmtMiles(fv.ganaMovil, 0) + ")");
-    if (partes.length) textoConsejo = "Clientes: falta" + ((fv.hogar > 1) || (fv.movil > 1) ? "n" : "") + " " + partes.join(" o ") + " para subir de escalón.";
   }
   const avisoIng = metaDinero && base > 0 && pi != null && pi < 100
     ? "faltan " + fmtMiles(faltaIng, 0) + " para el acelerador (+10%)" +
