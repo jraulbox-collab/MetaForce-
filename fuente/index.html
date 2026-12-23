@@ -9734,6 +9734,14 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
         ? ", unos " + [bonoIng.cH != null ? bonoIng.cH + " Hogar" : null, bonoIng.cM != null ? bonoIng.cM + " Móvil" : null].filter(Boolean).join(" o ") + "."
         : ".")
     : null;
+  // Marca de la proyección frente al escalón: ✓ llega / ✗ no llega (con símbolo y texto).
+  let marcaProy = null;
+  if (proyeccion && proyeccion.montoBase != null) {
+    const tProy = [...TABLA_POSICION_NUEVA].reverse().find((t) => t.monto <= proyeccion.montoBase && proyeccion.montoBase > 0);
+    if (!tProy) marcaProy = "✗ no llega al mínimo (" + MINIMO_COBRO + ")";
+    else if (tramoSig && tProy.min < tramoSig.min) marcaProy = "✗ no llega al " + tramoSig.min;
+    else marcaProy = "✓ llega al " + (tProy.max === Infinity ? tProy.min + "+" : tProy.min);
+  }
   const filaBoton = { listStyle: "none", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 44, fontSize: 14, fontWeight: 700, color: C.navy };
   const negrita = { color: C.navy, fontWeight: 700 };
   // La cuenta explicada: base × % de ingresos + bono de portabilidad.
@@ -9816,7 +9824,38 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
           </button>
         </div>
 
-        <details style={ { marginTop: 8, borderTop: "1px solid " + C.bd } }>
+      </div>
+      )}
+
+      <div style={ { padding: "0 12px 4px" } }>
+        <div style={ { borderTop: "1px solid " + C.bd } }>
+          {aunEsTemprano ? (
+            <div style={ { fontSize: 13, color: C.mu, padding: "14px 0" } }>Aún es temprano para proyectar tu cierre</div>
+          ) : proyeccion ? (
+            <details>
+              <summary style={ { ...filaBoton, minHeight: 48, gap: 10 } }>
+                <span style={ { flex: 1 } }>Proyección al cierre<span style={ { display: "block", fontSize: 11, fontWeight: 400, color: C.mu } }>Si sigues a este ritmo{marcaProy ? " · " + marcaProy : ""}</span></span>
+                <span style={ { display: "flex", alignItems: "center", gap: 8 } }>
+                  <span style={ { fontSize: 14, fontWeight: 700, color: C.mu } }>~{fmtMiles(proyeccion.comision, 0)}</span>
+                  <span style={ { color: C.mu, fontSize: 14 } }>▾</span>
+                </span>
+              </summary>
+              <div style={ { marginBottom: 8, borderRadius: 10, padding: "6px 12px", background: C.pn } }>
+                {[
+                  { n: "Clientes hogar", v: "~" + proyeccion.clientes, m: metaClientesHogar, fm: (x) => String(x), vp: proyeccion.clientes },
+                  { n: "Clientes móvil", v: "~" + proyeccion.convergencias, m: metaClientesMovil, fm: (x) => String(x), vp: proyeccion.convergencias },
+                  { n: "Ingresos", v: "~" + fmtMiles(proyeccion.ingresos, 0), m: metaDinero, fm: (x) => fmtMiles(x, 0), vp: proyeccion.ingresos },
+                ].map((f) => (
+                  <div key={f.n} style={fila}>
+                    <span>{f.n}</span>
+                    <span style={num}>{f.v}{f.m ? <em style={peq}>de {f.fm(f.m)} · {Math.round((f.vp / f.m) * 100)}%</em> : null}</span>
+                  </div>
+                ))}
+              </div>
+            </details>
+          ) : null}
+        </div>
+        <details style={ { borderTop: "1px solid " + C.bd } }>
           <summary style={filaBoton}><span>Ver detalle del cálculo</span><span style={ { color: C.mu, fontSize: 14 } }>▾</span></summary>
           <div style={ { paddingBottom: 8 } }>
             <div style={tit}>Clientes</div>
@@ -9840,37 +9879,7 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
             <div style={ { ...fila, fontSize: 14 } }><span style={ { fontWeight: 600 } }>Total estimado</span><span style={num}>{fmtMiles(comision.total)}</span></div>
           </div>
         </details>
-
-        <div style={ { borderTop: "1px solid " + C.bd } }>
-          {aunEsTemprano ? (
-            <div style={ { fontSize: 13, color: C.mu, padding: "14px 0" } }>Aún es temprano para proyectar tu cierre</div>
-          ) : proyeccion ? (
-            <details>
-              <summary style={ { ...filaBoton, minHeight: 48, gap: 10 } }>
-                <span style={ { flex: 1 } }>Proyección al cierre<span style={ { display: "block", fontSize: 11, fontWeight: 400, color: C.mu } }>Si sigues a este ritmo</span></span>
-                <span style={ { display: "flex", alignItems: "center", gap: 8 } }>
-                  <span style={ { fontSize: 14, fontWeight: 700, color: C.mu } }>~{fmtMiles(proyeccion.comision, 0)}</span>
-                  <span style={ { color: C.mu, fontSize: 14 } }>▾</span>
-                </span>
-              </summary>
-              <div style={ { marginBottom: 8, borderRadius: 10, padding: "6px 12px", background: C.pn } }>
-                {[
-                  { n: "Clientes hogar", v: "~" + proyeccion.clientes, m: metaClientesHogar, fm: (x) => String(x), vp: proyeccion.clientes },
-                  { n: "Clientes móvil", v: "~" + proyeccion.convergencias, m: metaClientesMovil, fm: (x) => String(x), vp: proyeccion.convergencias },
-                  { n: "Ingresos", v: "~" + fmtMiles(proyeccion.ingresos, 0), m: metaDinero, fm: (x) => fmtMiles(x, 0), vp: proyeccion.ingresos },
-                ].map((f) => (
-                  <div key={f.n} style={fila}>
-                    <span>{f.n}</span>
-                    <span style={num}>{f.v}{f.m ? <em style={peq}>de {f.fm(f.m)} · {Math.round((f.vp / f.m) * 100)}%</em> : null}</span>
-                  </div>
-                ))}
-              </div>
-            </details>
-          ) : null}
-        </div>
-
       </div>
-      )}
     </div>
     </TarjetaA>
   );
