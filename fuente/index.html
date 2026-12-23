@@ -9646,6 +9646,16 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
   // Siempre arranca compacta (cerrada); no se recuerda la última elección.
   const [abierta, setAbierta] = useState(false);
   const [escSel, setEscSel] = useState(null); // escalón tocado en la escalera (su mínimo)
+  // Al abrir/cerrar, el botón tocado se queda en el mismo sitio de la pantalla (sin saltos).
+  const btnAbrirRef = useRef(null);
+  const topAntesRef = useRef(null);
+  React.useLayoutEffect(() => {
+    if (topAntesRef.current == null || !btnAbrirRef.current) return;
+    const delta = btnAbrirRef.current.getBoundingClientRect().top - topAntesRef.current;
+    topAntesRef.current = null;
+    if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+  }, [abierta]);
+  const sinAnim = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const pc = comision.pctClientesPonderado;
   const base = comision.montoBase;
   const tramoActual = TABLA_POSICION_NUEVA.filter((t) => pc >= t.min).slice(-1)[0] || null;
@@ -9771,7 +9781,8 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
 
       <button
         type="button"
-        onClick={() => setAbierta(!abierta)}
+        ref={btnAbrirRef}
+        onClick={() => { if (btnAbrirRef.current) topAntesRef.current = btnAbrirRef.current.getBoundingClientRect().top; setAbierta(!abierta); }}
         aria-expanded={abierta}
         style={ { width: "100%", minHeight: 52, padding: "6px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "transparent", border: 0, textAlign: "left", fontSize: 13, fontWeight: 700, color: C.navy } }
       >
@@ -9779,7 +9790,8 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
         <span aria-hidden="true" style={ { color: C.mu, fontSize: 14 } }>{abierta ? "▴" : "▾"}</span>
       </button>
 
-      {abierta && (
+      <div aria-hidden={!abierta} style={ { display: "grid", gridTemplateRows: abierta ? "1fr" : "0fr", transition: sinAnim ? "none" : "grid-template-rows 220ms ease", overflowAnchor: "none" } }>
+      <div style={ { overflow: "hidden", minHeight: 0, visibility: abierta ? "visible" : "hidden", transition: sinAnim ? "none" : "visibility 0s linear " + (abierta ? "0s" : "220ms") } }>
       <div style={ { padding: "10px 12px 8px" } }>
         {base === 0 && (
           <div style={ { marginBottom: 12, borderRadius: 8, padding: "9px 12px", fontSize: 13, background: "#FFF3DC", color: "#7A3A06" } }>
@@ -9825,7 +9837,8 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
         </div>
 
       </div>
-      )}
+      </div>
+      </div>
 
       <div style={ { padding: "0 12px 4px" } }>
         <div style={ { borderTop: "1px solid " + C.bd } }>
