@@ -5887,6 +5887,7 @@ function App() {
             onReportarVisita={() => { setBarrioInicial(null); setBarriosVista("descubrir"); navegarA("barrios"); }}
             clientesBarrios={clientesCalc}
             ajustesBarrios={ajustesBarrios}
+            onAjustesBarrios={setAjustesBarrios}
             onVerClientes={(payload) => {
               setSaltarAMes({ ...payload, token: Date.now() });
               navegarA("clientes");
@@ -10012,6 +10013,113 @@ function BloqueInstalacionHoy({ lista, onEnviarUno, onMarcar, onPosponer, limite
   );
 }
 
+// ---------- Clientes Hogar con barrio que no existe en la lista ----------
+// Al pegar el texto de Tigo todo se guarda normal. Después, si el barrio de un cliente no está
+// en la lista (o hay varios con ese nombre), se avisa para agregarlo o corregirlo.
+function clientesBarrioSinCoincidencia(clientes, datos) {
+  if (!datos) return [];
+  const out = [];
+  (clientes || []).forEach((c) => {
+    if (!c || c.cancelado || c.penalizado || !c.observaciones) return;
+    let r = null;
+    try { r = cruzarBarrio(c, datos); } catch (e) { r = null; }
+    if (r && (r.estado === "sinMatch" || r.estado === "ambiguo")) out.push({ c, r, b: leerBloqueTigo(c.observaciones) });
+  });
+  return out.sort((x, y) => String(y.c.fechaIngreso || y.c.fechaInstalacion || "").localeCompare(String(x.c.fechaIngreso || x.c.fechaInstalacion || "")));
+}
+// Cambia el barrio (y la zona) dentro del bloque de Tigo que se guarda en Observaciones.
+function corregirBarrioObservaciones(obs, f) {
+  let t = String(obs || "");
+  const nombre = tituloEs(f.barrio);
+  const zona = [f.distrito, f.corregimiento].filter(Boolean).join(" · ");
+  t = t.replace(/(•\s*Barrio:)[ \t]*[^\n]*/i, (m, a) => a + " " + nombre);
+  if (zona) {
+    if (/•\s*Zona:/i.test(t)) t = t.replace(/(•\s*Zona:)[ \t]*[^\n]*/i, (m, a) => a + " " + zona);
+    else t = t.replace(/(•\s*Barrio:[^\n]*)/i, (m, a) => a + "\n• Zona: " + zona);
+  }
+  return t;
+}
+// Línea del Dashboard: clientes cuyo barrio no existe en la lista.
+function LineaBarrioSinCoincidencia({ lista, conSeparador, onVer }) {
+  if (!lista || lista.length === 0) return null;
+  const primero = lista[0];
+  return (
+    <button
+      type="button"
+      onClick={onVer}
+      className="w-full text-left flex items-center gap-3 px-4 py-3"
+      style={ { background: "transparent", color: "#fff", border: 0, borderTop: conSeparador ? "1px solid rgba(255,255,255,.25)" : 0 } }
+    >
+      <span className="shrink-0" style={ { fontSize: 22 } } aria-hidden="true">📍</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold">⚠ {lista.length} {lista.length === 1 ? "cliente con barrio que no existe" : "clientes con barrio que no existe"}</span>
+        <span className="block text-xs mt-0.5" style={ { color: "#B9C4E0" } }>{tituloEs(primero.c.nombre || "")} · “{tituloEs(primero.b.barrio)}”</span>
+      </span>
+      <span className="shrink-0" style={ { fontSize: 18 } } aria-hidden="true">›</span>
+    </button>
+  );
+}
+// Hoja para resolver cada cliente: agregar el barrio a tu lista o corregirlo con uno existente.
+function ModalBarriosSinCoincidencia({ lista, ajustes, onAjustes, onGuardarObs, onClose }) {
+  const { datos } = useBarrios(ajustes);
+  const [accion, setAccion] = useState(null); // { id, modo: "agregar" | "corregir" }
+  const guess = (it) => {
+    if (!datos) return {};
+    const partes = String(it.b.zona || "").split("·").map((x) => limpiarZona(x.trim()));
+    const dis = normTexto(partes[0] || "");
+    const cor = normTexto(partes[1] || "");
+    const fila = dis ? datos.filas.find((f) => normTexto(f.distrito) === dis && (!cor || normTexto(f.corregimiento) === cor)) || datos.filas.find((f) => normTexto(f.distrito) === dis) : null;
+    return fila ? { provincia: fila.provincia, distrito: fila.distrito, corregimiento: cor && normTexto(fila.corregimiento) === cor ? fila.corregimiento : "" } : {};
+  };
+  const corregir = (it, f) => { onGuardarObs(it.c.id, corregirBarrioObservaciones(it.c.observaciones, f)); setAccion(null); };
+  const agregar = (it, d) => {
+    onAjustes((prev) => [...prev, { id: "nuevo-" + uid(), tipo: "nuevo", ...d }]);
+    onGuardarObs(it.c.id, corregirBarrioObservaciones(it.c.observaciones, d));
+    setAccion(null);
+  };
+  const btn = { minHeight: 44, border: "2px solid #001E62", background: "#fff", color: "#001E62" };
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center" style={ { background: "rgba(0,0,0,0.45)" } } role="dialog" aria-modal="true" aria-label="Clientes con barrio que no existe" onClick={onClose}>
+      <div className="w-full bg-white rounded-t-2xl p-4" style={ { maxWidth: 560, maxHeight: "88vh", overflowY: "auto", paddingBottom: "calc(16px + env(safe-area-inset-bottom))" } } onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <div className="font-extrabold" style={ { color: "#001E62", fontSize: 17 } }>📍 Barrios que no existen</div>
+          <button type="button" onClick={onClose} className="font-bold text-sm rounded-md px-3" style={ { minHeight: 44, border: "1px solid #DFE5EF", color: "#374151", background: "#fff" } }>Cerrar</button>
+        </div>
+        <div className="text-xs mb-3" style={ { color: "#5A6680" } }>Agrega el barrio a tu lista o corrígelo con uno que ya existe.</div>
+        {lista.length === 0 && <div className="rounded-xl p-4 text-sm font-bold text-center" style={ { background: "#E3EDFA", color: "#001E62" } }>✓ Todos los barrios están en orden</div>}
+        {lista.map((it) => {
+          const abierto = accion && accion.id === it.c.id ? accion.modo : null;
+          const g = guess(it);
+          return (
+            <div key={it.c.id} className="rounded-xl border p-3 mb-3" style={ { borderColor: "#DFE5EF" } }>
+              <div className="font-bold text-sm" style={ { color: "#001E62" } }>{tituloEs(it.c.nombre || "")}</div>
+              <div className="text-xs mt-0.5" style={ { color: "#5A6680" } }>Barrio en Tigo: <b style={ { color: "#001E62" } }>“{tituloEs(it.b.barrio)}”</b>{it.b.zona ? " · " + it.b.zona : ""}</div>
+              <div className="text-xs mt-0.5" style={ { color: "#B45309" } }>{it.r.estado === "ambiguo" ? "⚠ Hay " + it.r.candidatos.length + " con ese nombre; falta elegir cuál." : "⚠ No está en la lista de barrios."}</div>
+              {!abierto && (
+                <div className="flex gap-2 mt-2">
+                  <button type="button" onClick={() => setAccion({ id: it.c.id, modo: "agregar" })} className="flex-1 rounded-lg font-bold text-sm px-2" style={ btn }>＋ Agregar barrio</button>
+                  <button type="button" onClick={() => setAccion({ id: it.c.id, modo: "corregir" })} className="flex-1 rounded-lg font-bold text-sm px-2" style={ btn }>✎ Corregir</button>
+                </div>
+              )}
+              {abierto === "agregar" && datos && (
+                <div className="mt-2">
+                  <FormBarrioNuevo key={"f" + it.c.id} datos={datos} inicial={{ nombre: tituloEs(it.b.barrio), ...g }} onGuardar={(d) => agregar(it, d)} onCancelar={() => setAccion(null)} />
+                </div>
+              )}
+              {abierto === "corregir" && (
+                <div className="mt-1">
+                  <ElegirBarrioProspecto ajustes={ajustes} recientes={[]} onElegir={(b) => b && corregir(it, b)} />
+                  <button type="button" onClick={() => setAccion(null)} className="w-full mt-2 rounded-lg font-bold text-sm" style={ { minHeight: 44, border: "1px solid #DFE5EF", color: "#374151", background: "#fff" } }>Cancelar</button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // Línea del Dashboard: clientes con instalación programada a los que aún no se les envió la info.
 function LineaInfoInstalacionPendiente({ clientes, conSeparador, onVer }) {
   const lista = clientes.filter(instalacionPorAvisar).sort((a, b) => String(a.instalacionProgramada).localeCompare(String(b.instalacionProgramada)));
@@ -11445,7 +11553,10 @@ function PanelVentasHoy({ resumen, busqueda, onVerTodos, onEnviarUno, clientes, 
   );
 }
 
-function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, onComentar, onMarcarInstalado, onReprogramarInstalacion, onCopiarMensajeInstalacion, copiedKey, onMarcarAbono, periodoDash: periodoDashProp, onPeriodoDash, ordenDashboard, onOrdenDashboard, modoOrden: modoOrdenProp, onModoOrden, umbralProrrateo = 25, stats, clientes, metas, onActualizarMeta, convergencias, onNuevo, onVerClientes, onActualizarEstadoFactura, onCopiarSuscriptor, copiedSubKey, onDescartarCliente, onConfirmarRescate, onMarcarMovilPagada, onDesmarcarMovilPagada, vista = "dashboard", onIrACobros, onIrAMensajes, msgHoy, onAbrirComision, onIrAVentas, onVerCliente, onAbrirBarrios, clientesBarrios, ajustesBarrios, visitasBarrios, onReportarVisita, prospectosBarrios, onAbrirProspectos }) {
+function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, onComentar, onMarcarInstalado, onReprogramarInstalacion, onCopiarMensajeInstalacion, copiedKey, onMarcarAbono, periodoDash: periodoDashProp, onPeriodoDash, ordenDashboard, onOrdenDashboard, modoOrden: modoOrdenProp, onModoOrden, umbralProrrateo = 25, stats, clientes, metas, onActualizarMeta, convergencias, onNuevo, onVerClientes, onActualizarEstadoFactura, onCopiarSuscriptor, copiedSubKey, onDescartarCliente, onConfirmarRescate, onMarcarMovilPagada, onDesmarcarMovilPagada, vista = "dashboard", onIrACobros, onIrAMensajes, msgHoy, onAbrirComision, onIrAVentas, onVerCliente, onAbrirBarrios, clientesBarrios, ajustesBarrios, visitasBarrios, onReportarVisita, prospectosBarrios, onAbrirProspectos, onAjustesBarrios }) {
+  const { datos: datosBarriosDash } = useBarrios(ajustesBarrios);
+  const [barriosSinModal, setBarriosSinModal] = useState(false);
+  const listaBarriosSin = useMemo(() => clientesBarrioSinCoincidencia(clientes, datosBarriosDash), [clientes, datosBarriosDash]);
   const [vmTotal, setVmTotal] = useState(false); // tarjeta Ventas por mensajes: Mes / Total
   const [vmDetalle, setVmDetalle] = useState(false);
   const periodoActual = periodoComision(fechaLocalISO(new Date()));
@@ -13162,6 +13273,7 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
         const hayCobros = !((nRec === 0 && nFac === 0) || !onIrACobros);
         const hayAbono = clientes.some(abonoPendiente) && !!onVerClientes;
         const hayInfo = clientes.some(instalacionPorAvisar) && !!onVerClientes;
+        const hayBarrioSin = listaBarriosSin.length > 0 && !!onCobroCampos && !!onAjustesBarrios;
         const hayMatch = (convergencias || []).some((c) => matchInfo(c)) && !!onVerClientes;
         const sinCiclo = onVerClientes ? (convergencias || []).filter(cicloPorConfirmar).sort((a, b) => fechaActivacionMovil(a).localeCompare(fechaActivacionMovil(b))) : [];
         const hayCiclo = sinCiclo.length > 0;
@@ -13181,7 +13293,7 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
         const hayArriba = false; // cobros y mensajes ya no salen en esta barra
         const visitasPend = (visitasBarrios || []).filter((v) => v && v.estado === "en curso");
         const hayVisita = visitasPend.length > 0 && !!onReportarVisita;
-        if (!hayCobros && !hayAbono && !hayMatch && !hayCiclo && !hayCicloHogar && !hayReglaCiclo && !hayVentas && !hayPorInst && !hayMsg && !hayVisita) return null;
+        if (!hayCobros && !hayAbono && !hayBarrioSin && !hayMatch && !hayCiclo && !hayCicloHogar && !hayReglaCiclo && !hayVentas && !hayPorInst && !hayMsg && !hayVisita) return null;
         const matchVencido = hayMatch && (convergencias || []).some((c) => { const i = matchInfo(c); return i && i.nivel === "vencido"; });
         const lineaMatch = (sep) => hayMatch ? (
           <LineaMatchPendiente
@@ -13195,7 +13307,7 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
         const partes = [];
         if (nRec > 0 && nFac > 0) partes.push(plural(nFac, "factura por cobrar", "facturas por cobrar"));
         if (nFac > 0 && rescateDiasRestantes !== null) partes.push(rescateDiasRestantes <= 0 ? "vence hoy" : rescateDiasRestantes === 1 ? "queda 1 día" : `quedan ${rescateDiasRestantes} días`);
-        const nAvisos = (hayAbono ? 1 : 0) + (hayInfo ? 1 : 0) + (hayMatch ? 1 : 0) + ((hayCiclo || hayCicloHogar) ? 1 : 0) + (hayReglaCiclo ? 1 : 0) + (hayVisita ? 1 : 0);
+        const nAvisos = (hayAbono ? 1 : 0) + (hayInfo ? 1 : 0) + (hayBarrioSin ? 1 : 0) + (hayMatch ? 1 : 0) + ((hayCiclo || hayCicloHogar) ? 1 : 0) + (hayReglaCiclo ? 1 : 0) + (hayVisita ? 1 : 0);
         if (nAvisos === 0 && !hayPorInst) return null;
         const nAbono = hayAbono ? clientes.filter(abonoPendiente).length : 0;
         const nInfo = hayInfo ? clientes.filter(instalacionPorAvisar).length : 0;
@@ -13203,6 +13315,7 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
           hayAbono ? plural(nAbono, "abono", "abonos") : null,
           (hayCiclo || hayCicloHogar) ? plural(sinCiclo.length + sinCicloHogar.length, "ciclo", "ciclos") : null,
           hayInfo ? plural(nInfo, "sin info", "sin info") : null,
+          hayBarrioSin ? plural(listaBarriosSin.length, "barrio", "barrios") : null,
           hayMatch ? "match" : null,
           hayReglaCiclo ? "revisar ciclos" : null,
           hayVisita ? "visita" : null,
@@ -13242,7 +13355,14 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
                 onVer={() => onVerClientes({ chipGrupo: "faltaInfo", todosLosMeses: true })}
               />
             )}
-            {!matchVencido && lineaMatch(hayArriba || hayAbono || hayInfo)}
+            {hayBarrioSin && (
+              <LineaBarrioSinCoincidencia
+                lista={listaBarriosSin}
+                conSeparador={hayArriba || matchVencido || hayAbono || hayInfo}
+                onVer={() => setBarriosSinModal(true)}
+              />
+            )}
+            {!matchVencido && lineaMatch(hayArriba || hayAbono || hayInfo || hayBarrioSin)}
             {(hayCiclo || hayCicloHogar) && (
               <button
                 type="button"
@@ -14286,6 +14406,15 @@ function Dashboard({ onAbrirZonas, onMarcarCobro, onCobroCampos, comentarios, on
           metaDinero={metaDinero}
           bonoFullTigo={bonoFullTigo}
           onClose={() => setMostrarSimuladorArpu(false)}
+        />
+      )}
+      {barriosSinModal && (
+        <ModalBarriosSinCoincidencia
+          lista={listaBarriosSin}
+          ajustes={ajustesBarrios}
+          onAjustes={onAjustesBarrios}
+          onGuardarObs={(id, obs) => onCobroCampos && onCobroCampos(id, { observaciones: obs })}
+          onClose={() => setBarriosSinModal(false)}
         />
       )}
     </div>
