@@ -9645,6 +9645,7 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
   const C = { navy: "#001E62", mu: "#5A6680", bd: "#DFE5EF", pn: "#EEF3FB", blue: "#0072CE", cell: "#E3EDFA" };
   // Siempre arranca compacta (cerrada); no se recuerda la última elección.
   const [abierta, setAbierta] = useState(false);
+  const [escSel, setEscSel] = useState(null); // escalón tocado en la escalera (su mínimo)
   const pc = comision.pctClientesPonderado;
   const base = comision.montoBase;
   const tramoActual = TABLA_POSICION_NUEVA.filter((t) => pc >= t.min).slice(-1)[0] || null;
@@ -9682,15 +9683,34 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
         const esAct = tramoActual && t.min === tramoActual.min;
         const esSig = tramoSig && t.min === tramoSig.min;
         return (
-          <div key={t.min} style={ { position: "absolute", top: 0, width: 38, marginLeft: -19, textAlign: "center", left: posEsc(t.min) + "%" } }>
+          <button type="button" key={t.min} onClick={() => setEscSel(escSel === t.min ? null : t.min)} aria-pressed={escSel === t.min} aria-label={"Escalón " + t.min + " por ciento, " + abrev(t.monto) + ". Toca para ver qué te falta."} style={ { position: "absolute", top: 0, width: 44, marginLeft: -22, padding: "0 0 2px", textAlign: "center", left: posEsc(t.min) + "%", background: escSel === t.min ? "#fff" : "transparent", border: escSel === t.min ? "2px solid " + C.blue : "2px solid transparent", borderRadius: 10, cursor: "pointer", font: "inherit", color: "inherit" } }>
             <div style={ { fontSize: 10, fontWeight: 700, color: C.mu, height: 14, lineHeight: "14px" } }>{t.max === Infinity ? t.min + "+" : t.min}</div>
             <div style={ { width: 16, height: 16, boxSizing: "border-box", borderRadius: "50%", margin: "3px auto 0", border: "2px " + (esSig ? "dashed " + C.blue : "solid " + C.navy), background: lograda ? C.navy : "#fff", color: "#fff", fontSize: 9, lineHeight: "12px", fontWeight: 700 } }>{esAct ? "●" : lograda ? "✓" : ""}</div>
             <div style={ { fontSize: 10, fontWeight: 700, color: esSig ? C.blue : C.navy, marginTop: 4, whiteSpace: "nowrap" } }>{abrev(t.monto)}{esSig ? " →" : ""}</div>
-          </div>
+          </button>
         );
       })}
     </div>
   );
+  // Texto del escalón tocado: cuántos clientes (Hogar o Móvil) faltan para llegar ahí.
+  let textoEscalon = null;
+  const tSel = escSel != null ? TABLA_POSICION_NUEVA.find((t) => t.min === escSel) : null;
+  if (tSel) {
+    const etq = tSel.max === Infinity ? tSel.min + "+" : String(tSel.min);
+    const montoAct = tramoActual ? tramoActual.monto : 0;
+    if (tramoActual && tSel.min === tramoActual.min) {
+      textoEscalon = "Estás aquí (" + etq + "). Tu base es " + fmtMiles(tSel.monto, 0) + ".";
+    } else if (pc + 1e-9 >= tSel.min) {
+      textoEscalon = "Ya pasaste el escalón " + etq + " (" + fmtMiles(tSel.monto, 0) + ").";
+    } else if (!metaClientesHogar || !metaClientesMovil) {
+      textoEscalon = "Para calcular lo que falta necesito tus metas de clientes del mes.";
+    } else {
+      const pts = tSel.min - pc;
+      const fH = Math.max(1, Math.ceil(pts / (PESO_CLIENTES_HOGAR * 100 / metaClientesHogar) - 1e-9));
+      const fM = Math.max(1, Math.ceil(pts / (PESO_CLIENTES_MOVIL * 100 / metaClientesMovil) - 1e-9));
+      textoEscalon = "Para llegar a " + etq + " te faltan " + fH + " Hogar o " + fM + " Móvil. Tu base pasaría de " + fmtMiles(montoAct, 0) + " a " + fmtMiles(tSel.monto, 0) + " (+" + fmtMiles(tSel.monto - montoAct, 0) + ").";
+    }
+  }
   const resumen = { listStyle: "none", cursor: "pointer", display: "flex", justifyContent: "space-between", fontSize: 13, color: C.mu };
   const caja2 = { marginTop: 12, borderTop: "1px solid " + C.bd, paddingTop: 11 };
   const fila = { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, padding: "5px 0", fontSize: 13 };
@@ -9766,6 +9786,12 @@ function ComisionCardNueva({ periodoVisto, comision, hogarN, movilN, metaCliente
         <div style={ { borderRadius: 14, border: "1px solid #DDE7F5", background: "#F7FAFE", padding: "8px 6px 6px" } }>
           {escalera}
         </div>
+
+        {textoEscalon && (
+          <div role="status" style={ { marginTop: 8, border: "1px solid " + C.bd, borderLeft: "4px solid " + C.blue, background: "#fff", borderRadius: 10, padding: "8px 10px", fontSize: 13, lineHeight: 1.35, color: C.navy } }>
+            {textoEscalon}
+          </div>
+        )}
 
         {(textoConsejo || avisoIng) && (
           <div style={ { marginTop: 8 } }>
