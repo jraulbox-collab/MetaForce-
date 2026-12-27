@@ -3314,6 +3314,14 @@ function App() {
   // Bitácora de envíos: cada marca de "enviado" (y cada vez que otro dispositivo trae cambios)
   // queda anotada con fecha y dispositivo, para poder rastrear cualquier desajuste.
   const [envios, setEnvios, syncEnvios] = useListaNube("envios-churn", opcionesNube("envios", { nuevosAlPrincipio: true }));
+  ULTIMO_COBRO_POR_CLIENTE = React.useMemo(() => {
+    const m = {};
+    (envios || []).forEach((e) => {
+      if (!e || !e.clienteId || !e.fecha || (e.tipo !== "marcar" && e.tipo !== "abrir")) return;
+      if (!m[e.clienteId] || e.fecha > m[e.clienteId]) m[e.clienteId] = e.fecha;
+    });
+    return m;
+  }, [envios]);
   // Comentarios que escribes sobre un cliente (desde el "uno a uno").
   const [comentarios, setComentarios] = useListaNube("comentarios-clientes", opcionesNube("comentarios", { nuevosAlPrincipio: true }));
   function agregarComentario(clienteId, texto) {
@@ -10616,6 +10624,10 @@ function calcularDifusion(clientes, convergencias, ahoraMs, envios) {
   lista.sort((a, b) => (a.ultima ? 1 : 0) - (b.ultima ? 1 : 0) || (a.ultima && b.ultima && a.ultima !== b.ultima ? (a.ultima < b.ultima ? -1 : 1) : 0) || a.azar - b.azar);
   return lista;
 }
+// Espera entre mensajes al mismo cliente: si ya se le escribió hace menos de N días (cobro, instalación, nutrición o venta),
+// la lista de Ventas lo oculta y vuelve sola. Un mensaje de COBRO nunca espera (puede saltarse esta regla).
+const DIAS_ESPERA_ENTRE_MENSAJES = 4;
+let ULTIMO_COBRO_POR_CLIENTE = {}; // clienteId -> ISO del último mensaje de cobro/instalación marcado (lo actualiza App)
 function calcularVentasHoy(clientes, convergencias, ahoraMs) {
   const hoyISO = fechaLocalISO(new Date(ahoraMs));
   const lista = (clientes || []).filter((c) => !c.cancelado && !c.penalizado && !c.sinVentaMsg && c.fechaInstalacion && c.f1_estado === "pagada");
@@ -10762,6 +10774,21 @@ function calcularVentasHoy(clientes, convergencias, ahoraMs) {
       const e = vm[n.k] || {};
       n.ultimoISO = [e.abiertoEn, e.refAbiertoEn].filter(Boolean).sort().pop() || "";
     });
+    // Regla de espera: si a este cliente ya se le escribió hace menos de 4 días, sus mensajes de Ventas esperan.
+    {
+      const ek = vm[d8(c.telefono)] || {};
+      const previos = [ULTIMO_COBRO_POR_CLIENTE[c.id], c.instalacionEnviadaEn, c.promoEnviadaEn, ek.abiertoEn, ek.refAbiertoEn, ek.m4AbiertoEn,
+        ...Object.keys(ek).filter((x) => /^x.+En$/.test(x)).map((x) => ek[x])].filter(Boolean);
+      const hace = (f) => { const t = new Date(f); return isNaN(t.getTime()) ? 99 : -daysFromToday(fechaLocalISO(t)); };
+      const hayReciente = previos.some((f) => {
+        const d = hace(f);
+        const eraVenta = [ek.abiertoEn, ek.refAbiertoEn, ek.m4AbiertoEn].includes(f);
+        return d < DIAS_ESPERA_ENTRE_MENSAJES && !(eraVenta && d <= 0); // lo abierto hoy desde Ventas sigue visible hoy
+      });
+      if (hayReciente) {
+        for (let i = numeros.length - 1; i >= 0; i--) if (numeros[i].tipo === "ficha" && numeros[i].estado !== "abierto") numeros.splice(i, 1);
+      }
+    }
     if (numeros.length === 0) return;
     // ¿ya pasaron los días de espera desde que pagó la 1ra factura?
     const pagada = c.f1_pagadaEn ? fechaLocalISO(new Date(c.f1_pagadaEn)) : "";
